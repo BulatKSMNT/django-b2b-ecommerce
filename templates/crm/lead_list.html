@@ -63,7 +63,7 @@
                 id="lead-search"
                 class="field"
                 type="search"
-                placeholder="Номер, компания или контакт"
+                placeholder="Номер, имя или контакт"
             >
         </div>
 
@@ -112,6 +112,15 @@
             <div>
                 <label class="field-label" for="lead-date-to">По дату</label>
                 <input id="lead-date-to" type="date" class="field">
+            </div>
+            <div>
+                <label class="field-label" for="lead-ordering">Сортировка</label>
+                <select id="lead-ordering" class="field">
+                    <option value="-created_at">Сначала новые</option>
+                    <option value="created_at">Сначала старые</option>
+                    <option value="-score">По оценке</option>
+                    <option value="next_action_at">По следующему действию</option>
+                </select>
             </div>
         </div>
     </details>

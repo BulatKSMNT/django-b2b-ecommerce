@@ -5,6 +5,7 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parents[2]
 ENV_FILE = os.getenv("DJANGO_ENV_FILE", ".env")
 load_dotenv(BASE_DIR / ENV_FILE)
+load_dotenv(BASE_DIR / ".env.scoring")
 
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "dev-secret-key-change-me")
 DEBUG = os.getenv("DJANGO_DEBUG", "True") == "True"
@@ -116,6 +117,18 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # Independent of SLA; copied into the scheduled action when it is set.
 CRM_NEXT_ACTION_REMINDER_MINUTES = 30
 LEAD_SCORING_LEASE_SECONDS = 300
+SCORING_BACKEND = os.getenv("SCORING_BACKEND", "local")
+SCORING_API_URL = os.getenv("SCORING_API_URL", "http://scoring-api:8001")
+SCORING_API_TOKEN = os.getenv("SCORING_API_TOKEN", "")
+SCORING_TIMEOUT_SECONDS = float(os.getenv("SCORING_TIMEOUT_SECONDS", "5"))
+SCORING_MAX_ATTEMPTS = int(os.getenv("SCORING_MAX_ATTEMPTS", "3"))
+SCORING_RETRY_BASE_SECONDS = int(os.getenv("SCORING_RETRY_BASE_SECONDS", "600"))
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"scoring_console": {"class": "logging.StreamHandler"}},
+    "loggers": {"apps.analytics.services": {"handlers": ["scoring_console"], "level": "INFO", "propagate": False}},
+}
 
 AUTH_USER_MODEL = "accounts.User"
 
@@ -127,6 +140,7 @@ TRACKING_VISITOR_COOKIE_NAME = "visitor_id"
 TRACKING_VISITOR_COOKIE_AGE = 60 * 60 * 24 * 365
 
 TRACKING_EXCLUDED_PATH_PREFIXES = [
+    "/crm/",
     "/admin/",
     "/api/",
     "/static/",

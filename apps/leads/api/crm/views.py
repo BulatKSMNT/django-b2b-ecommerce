@@ -55,6 +55,8 @@ class CRMQueueView(CRMBaseMixin, generics.GenericAPIView):
         queryset = date_filter(queryset, params)
         if params.get("source"):
             queryset = queryset.filter(source=params["source"])
+        if params.get("sla_priority"):
+            queryset = queryset.filter(cycles__ended_at__isnull=True, cycles__priority=params["sla_priority"])
         if params.get("search"):
             search = params["search"].lstrip("#")
             if search.isdecimal() and len(search) <= 19 and int(search) <= 9223372036854775807:
@@ -84,6 +86,9 @@ class CRMLeadViewSet(CRMBaseMixin, viewsets.ReadOnlyModelViewSet):
     def list(self, request):
         params = self.query(LeadQuerySerializer)
         queryset = date_filter(self.get_queryset(), params)
+        if "closed" in params:
+            condition = Q(status__in=operations.CLOSED_STATUSES)
+            queryset = queryset.filter(condition if params["closed"] else ~condition)
         for field in ("status", "source", "assignee_id"):
             if field in params:
                 queryset = queryset.filter(**{field: params[field]})
@@ -115,7 +120,12 @@ class CRMLeadViewSet(CRMBaseMixin, viewsets.ReadOnlyModelViewSet):
                 queryset = queryset.filter(condition if params[name] else ~condition)
         if "next_action_before" in params:
             queryset = queryset.filter(next_action_at__lte=params["next_action_before"])
-        queryset = text_filter(queryset, params.get("search"), ("fullname", "phone_number", "email", "comment"))
+        search = params.get("search", "")
+        number = search.lstrip("#№").strip()
+        if number.isdecimal() and len(number) <= 19 and int(number) <= 9223372036854775807:
+            queryset = queryset.filter(Q(pk=int(number)) | Q(fullname__icontains=search) | Q(phone_number__icontains=search) | Q(email__icontains=search) | Q(comment__icontains=search))
+        else:
+            queryset = text_filter(queryset, search, ("fullname", "phone_number", "email", "comment"))
         return self.page_response(self.ordered(queryset, params, LeadQuerySerializer, {"score": "score__score"}), LeadListSerializer)
 
     @schema(response=CRMLeadDetailSerializer)
@@ -243,6 +253,9 @@ class CRMTeamView(CRMBaseMixin, generics.GenericAPIView):
         queryset = services.team_queryset(request.user)
         params = self.query(TeamQuerySerializer)
         queryset = date_filter(queryset, params)
+        if "assignable" in params:
+            condition = Q(is_active=True, is_available=True, user__is_active=True)
+            queryset = queryset.filter(condition if params["assignable"] else ~condition)
         for field in ("role", "is_active", "is_available"):
             if field in params:
                 queryset = queryset.filter(**{field: params[field]})

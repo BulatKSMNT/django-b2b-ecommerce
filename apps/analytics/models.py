@@ -95,6 +95,9 @@ class LeadScore(models.Model):
     features = models.JSONField("Признаки", default=dict, blank=True)
     explanation = models.JSONField("Объяснение", default=dict, blank=True)
     predicted_at = models.DateTimeField("Рассчитано", auto_now=True)
+    calculation_backend = models.CharField(max_length=10, blank=True)
+    rules_hash = models.CharField(max_length=64, blank=True)
+    features_schema_version = models.PositiveSmallIntegerField(null=True, blank=True)
 
     class Meta:
         verbose_name = "Скоринг заявки"
@@ -122,6 +125,8 @@ class LeadScoringState(models.Model):
     attempt_token = models.UUIDField(null=True, blank=True, editable=False)
     lease_expires_at = models.DateTimeField(null=True, blank=True)
     error_code = models.CharField(max_length=40, blank=True)
+    attempt_count = models.PositiveSmallIntegerField(default=0)
+    next_attempt_at = models.DateTimeField(null=True, blank=True, db_index=True)
 
     class Meta:
         indexes = [models.Index(fields=["status", "requested_at"], name="scoring_pending_idx")]

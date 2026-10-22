@@ -1,0 +1,320 @@
+{
+  "version": "1.0",
+  "features_schema_version": 1,
+  "priority_thresholds": {
+    "medium": 40,
+    "high": 70
+  },
+  "groups": [
+    [
+      {
+        "feature": "source",
+        "op": "eq",
+        "value": "cart",
+        "points": 25,
+        "code": "source_cart",
+        "label": "Заявка пришла из корзины"
+      },
+      {
+        "feature": "source",
+        "op": "eq",
+        "value": "product",
+        "points": 18,
+        "code": "source_product",
+        "label": "Заявка пришла с карточки товара"
+      },
+      {
+        "otherwise": true,
+        "points": 8,
+        "code": "source_contact",
+        "label": "Обычная контактная заявка"
+      }
+    ],
+    [
+      {
+        "feature": "has_profile",
+        "op": "eq",
+        "value": true,
+        "points": 8,
+        "code": "has_profile",
+        "label": "Авторизованный профиль"
+      },
+      {
+        "feature": "has_visitor",
+        "op": "eq",
+        "value": true,
+        "points": 3,
+        "code": "has_visitor",
+        "label": "Есть идентификатор посетителя"
+      }
+    ],
+    [
+      {
+        "feature": "items_count",
+        "op": "gte",
+        "value": 5,
+        "points": 20,
+        "code": "many_items",
+        "label": "В заявке много позиций"
+      },
+      {
+        "feature": "items_count",
+        "op": "gte",
+        "value": 3,
+        "points": 14,
+        "code": "several_items",
+        "label": "В заявке несколько позиций"
+      },
+      {
+        "feature": "items_count",
+        "op": "gte",
+        "value": 1,
+        "points": 7,
+        "code": "single_item",
+        "label": "В заявке есть товар"
+      }
+    ],
+    [
+      {
+        "feature": "total_quantity",
+        "op": "gte",
+        "value": 10,
+        "points": 12,
+        "code": "large_quantity",
+        "label": "Большой суммарный объём"
+      },
+      {
+        "feature": "total_quantity",
+        "op": "gte",
+        "value": 5,
+        "points": 8,
+        "code": "medium_quantity",
+        "label": "Средний суммарный объём"
+      },
+      {
+        "feature": "total_quantity",
+        "op": "gte",
+        "value": 2,
+        "points": 4,
+        "code": "small_quantity",
+        "label": "Количество больше одной единицы"
+      }
+    ],
+    [
+      {
+        "feature": "total_amount",
+        "op": "gte",
+        "value": 200000,
+        "points": 18,
+        "code": "high_amount",
+        "label": "Высокая сумма заявки"
+      },
+      {
+        "feature": "total_amount",
+        "op": "gte",
+        "value": 100000,
+        "points": 14,
+        "code": "mid_high_amount",
+        "label": "Заметная сумма заявки"
+      },
+      {
+        "feature": "total_amount",
+        "op": "gte",
+        "value": 50000,
+        "points": 10,
+        "code": "medium_amount",
+        "label": "Средняя сумма заявки"
+      },
+      {
+        "feature": "total_amount",
+        "op": "gte",
+        "value": 10000,
+        "points": 6,
+        "code": "low_amount",
+        "label": "Есть оценимая сумма заявки"
+      }
+    ],
+    [
+      {
+        "feature": "has_unpriced_items",
+        "op": "eq",
+        "value": true,
+        "points": 5,
+        "code": "unpriced_items",
+        "label": "Есть товары с ценой по запросу"
+      }
+    ],
+    [
+      {
+        "feature": "is_business_email",
+        "op": "eq",
+        "value": true,
+        "points": 8,
+        "code": "business_email",
+        "label": "Корпоративный email"
+      }
+    ],
+    [
+      {
+        "feature": "comment_length",
+        "op": "gte",
+        "value": 150,
+        "points": 10,
+        "code": "long_comment",
+        "label": "Подробный комментарий клиента"
+      },
+      {
+        "feature": "comment_length",
+        "op": "gte",
+        "value": 50,
+        "points": 6,
+        "code": "medium_comment",
+        "label": "Есть содержательный комментарий"
+      },
+      {
+        "feature": "comment_length",
+        "op": "gte",
+        "value": 15,
+        "points": 3,
+        "code": "short_comment",
+        "label": "Есть комментарий"
+      }
+    ],
+    [
+      {
+        "feature": "page_visits_24h",
+        "op": "gte",
+        "value": 8,
+        "points": 10,
+        "code": "active_last_24h",
+        "label": "Высокая активность за последние 24 часа"
+      },
+      {
+        "feature": "page_visits_24h",
+        "op": "gte",
+        "value": 3,
+        "points": 5,
+        "code": "some_activity_last_24h",
+        "label": "Есть активность за последние 24 часа"
+      }
+    ],
+    [
+      {
+        "feature": "page_visits_7d",
+        "op": "gte",
+        "value": 15,
+        "points": 8,
+        "code": "many_page_visits",
+        "label": "Много просмотров страниц за 7 дней"
+      },
+      {
+        "feature": "page_visits_7d",
+        "op": "gte",
+        "value": 5,
+        "points": 4,
+        "code": "medium_page_visits",
+        "label": "Есть серия посещений за 7 дней"
+      }
+    ],
+    [
+      {
+        "feature": "product_views_7d",
+        "op": "gte",
+        "value": 8,
+        "points": 10,
+        "code": "many_product_views",
+        "label": "Много просмотров товаров"
+      },
+      {
+        "feature": "product_views_7d",
+        "op": "gte",
+        "value": 3,
+        "points": 5,
+        "code": "medium_product_views",
+        "label": "Есть интерес к товарам"
+      }
+    ],
+    [
+      {
+        "feature": "cart_adds_7d",
+        "op": "gte",
+        "value": 3,
+        "points": 12,
+        "code": "many_cart_adds",
+        "label": "Несколько добавлений в корзину"
+      },
+      {
+        "feature": "cart_adds_7d",
+        "op": "gte",
+        "value": 1,
+        "points": 6,
+        "code": "cart_adds",
+        "label": "Есть добавление в корзину"
+      }
+    ],
+    [
+      {
+        "feature": "favorite_adds_7d",
+        "op": "gte",
+        "value": 3,
+        "points": 6,
+        "code": "many_favorite_adds",
+        "label": "Несколько добавлений в избранное"
+      },
+      {
+        "feature": "favorite_adds_7d",
+        "op": "gte",
+        "value": 1,
+        "points": 3,
+        "code": "favorite_adds",
+        "label": "Есть добавление в избранное"
+      }
+    ],
+    [
+      {
+        "feature": "viewed_requested_products_7d",
+        "op": "gte",
+        "value": 3,
+        "points": 9,
+        "code": "viewed_requested_products_many",
+        "label": "Просматривал именно те товары, что вошли в заявку"
+      },
+      {
+        "feature": "viewed_requested_products_7d",
+        "op": "gte",
+        "value": 1,
+        "points": 4,
+        "code": "viewed_requested_products",
+        "label": "До заявки смотрел связанные товары"
+      }
+    ],
+    [
+      {
+        "feature": "previous_leads_90d",
+        "op": "gte",
+        "value": 3,
+        "points": 7,
+        "code": "repeat_leads_many",
+        "label": "Повторные обращения"
+      },
+      {
+        "feature": "previous_leads_90d",
+        "op": "gte",
+        "value": 1,
+        "points": 4,
+        "code": "repeat_leads",
+        "label": "Клиент уже обращался ранее"
+      }
+    ],
+    [
+      {
+        "feature": "has_utm",
+        "op": "eq",
+        "value": true,
+        "points": 2,
+        "code": "has_utm",
+        "label": "Сохранены маркетинговые метки"
+      }
+    ]
+  ]
+}

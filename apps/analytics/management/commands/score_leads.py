@@ -15,6 +15,7 @@ class Command(BaseCommand):
         mode.add_argument("--pending", action="store_true", help="Обработать только ожидающие расчёта заявки")
         mode.add_argument("--failed", action="store_true", help="Повторить расчёты, завершившиеся ошибкой")
         parser.add_argument("--limit", type=int, default=0, help="Ограничить количество заявок")
+        parser.add_argument("--fail-on-error", action="store_true", help="Вернуть ненулевой код при ошибках расчёта (для cron).")
 
     def handle(self, *args, **options):
         lead_id = options.get("lead_id")
@@ -34,7 +35,7 @@ class Command(BaseCommand):
             leads = Lead.objects.all().order_by("-created_at")
         else:
             # Preserve the old default (unscored leads), also picking up requested refreshes.
-            leads = Lead.objects.filter(Q(score__isnull=True) | Q(pk__in=pending_ids)).order_by("-created_at")
+            leads = Lead.objects.filter(Q(scoring_state__isnull=True, score__isnull=True) | Q(pk__in=pending_ids)).order_by("-created_at")
 
         if limit > 0:
             leads = leads[:limit]
@@ -55,3 +56,6 @@ class Command(BaseCommand):
                 failed += 1
 
         self.stdout.write(f"Пересчитано заявок: {count}; ошибок: {failed}; пропущено: {skipped}")
+        self.stdout.write(f"Ожидает расчёта: {Lead.objects.filter(scoring_state__status='pending').count()}")
+        if failed and options["fail_on_error"]:
+            raise CommandError(f"Ошибок расчёта: {failed}. Проверьте состояния заявок.")

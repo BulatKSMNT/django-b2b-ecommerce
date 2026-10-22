@@ -35,6 +35,7 @@
 
 <section class="panel p-0 overflow-hidden">
     <div id="notifications-list"></div>
+    {% include "crm/includes/pagination.html" with pager_id="notifications" %}
 
     <div id="notifications-empty" class="empty-state" hidden>
         <span class="material-symbols-outlined text-3xl text-muted">

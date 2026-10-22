@@ -8,6 +8,7 @@ Priority = Literal["low", "medium", "high"]
 
 
 class LeadScoringRequest(BaseModel):
+    features_schema_version: Literal[1] = 1
     source: LeadSource = Field(default="contact")
     status: str = Field(default="new")
 
@@ -50,8 +51,12 @@ class LeadScoringResponse(BaseModel):
     model_name: str
     model_version: str
     explanation: list[ScoreReason]
+    rules_hash: str
+    features_schema_version: Literal[1] = 1
 
 
 class HealthResponse(BaseModel):
     status: str
     service: str
+    model_version: str | None = None
+    rules_hash: str | None = None

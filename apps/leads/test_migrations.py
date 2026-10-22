@@ -9,6 +9,7 @@ class ExistingLeadMigrationTests(TransactionTestCase):
 
     def test_old_leads_items_scores_and_employee_access_survive(self):
         old_targets = [
+            ("analytics", "0002_alter_productdailymetric_product"),
             ("accounts", "0001_initial"),
             ("leads", "0002_lead_referer_lead_utm_campaign_lead_utm_content_and_more"),
         ]
@@ -37,8 +38,7 @@ class ExistingLeadMigrationTests(TransactionTestCase):
                 )
                 Item.objects.create(lead=lead, product_name="Снимок", quantity=3, product_price="12.00", line_total="36.00", snapshot={"legacy": "unchanged"})
                 ids.append(lead.pk)
-            # Analytics tables already exist and are unaffected by these migrations.
-            from apps.analytics.models import LeadScore
+            LeadScore = apps.get_model("analytics", "LeadScore")
             score = LeadScore.objects.create(lead_id=ids[0], score=72, features={"legacy": True})
             executor = MigrationExecutor(connection)
             executor.migrate(latest)
@@ -63,8 +63,11 @@ class ExistingLeadMigrationTests(TransactionTestCase):
                 self.assertEqual(str(item.line_total), "36.00")
                 self.assertEqual(item.quantity, 3)
             self.assertEqual(Lead.objects.filter(pk__in=ids, manager_comment="Историческая заметка").count(), 4)
-            score.refresh_from_db()
+            score = apps.get_model("analytics", "LeadScore").objects.get(pk=score.pk)
             self.assertEqual(score.features, {"legacy": True})
+            self.assertEqual(score.calculation_backend, "")
+            self.assertEqual(score.rules_hash, "")
+            self.assertIsNone(score.features_schema_version)
             self.assertEqual(apps.get_model("analytics", "LeadScoringState").objects.count(), 0)
         finally:
             MigrationExecutor(connection).migrate(latest)

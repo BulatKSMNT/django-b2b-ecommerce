@@ -1,9 +1,15 @@
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
 
 
-client = TestClient(app)
+@pytest.fixture(autouse=True)
+def running_client(monkeypatch):
+    global client
+    monkeypatch.setenv("SCORING_API_TOKEN", "test-service-token")
+    with TestClient(app, headers={"Authorization": "Bearer test-service-token"}) as client:
+        yield client
 
 
 def test_health_check_returns_ok():
@@ -107,3 +113,28 @@ def test_invalid_field_type_rejected():
         "items_count": "abc",   # строка вместо целого
     })
     assert response.status_code == 422
+
+
+def test_auth_required_and_health_is_safe():
+    assert client.post('/api/v1/score', json={}, headers={'Authorization':''}).status_code == 401
+    assert client.post('/api/v1/score', json={}, headers={'Authorization':'Bearer wrong'}).status_code == 401
+    response = client.get('/health')
+    assert response.status_code == 200
+    assert 'test-service-token' not in response.text
+    assert len(response.json()['rules_hash']) == 64
+
+
+def test_nonfinite_feature_and_unknown_schema_rejected():
+    assert client.post('/api/v1/score', json={'total_amount':'Infinity'}).status_code == 422
+    assert client.post('/api/v1/score', json={'features_schema_version':2}).status_code == 422
+
+
+def test_missing_token_or_invalid_config_prevents_startup(monkeypatch, tmp_path):
+    monkeypatch.delenv('SCORING_API_TOKEN')
+    with pytest.raises(RuntimeError):
+        with TestClient(app): pass
+    monkeypatch.setenv('SCORING_API_TOKEN', 'test-service-token')
+    path = tmp_path/'rules.json'; path.write_text('{}')
+    monkeypatch.setenv('SCORING_RULES_FILE', str(path))
+    with pytest.raises(ValueError):
+        with TestClient(app): pass

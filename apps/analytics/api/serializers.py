@@ -19,6 +19,8 @@ class LeadScoringStatusSerializer(serializers.Serializer):
     started_at = serializers.DateTimeField(allow_null=True)
     finished_at = serializers.DateTimeField(allow_null=True)
     error_code = serializers.CharField(allow_null=True)
+    attempt_count = serializers.IntegerField()
+    next_attempt_at = serializers.DateTimeField(allow_null=True)
 
     def to_representation(self, instance):
         return super().to_representation(scoring_summary(instance))
@@ -40,4 +42,7 @@ class LeadScoreSerializer(serializers.ModelSerializer):
             "features",
             "explanation",
             "predicted_at",
+            "calculation_backend",
+            "rules_hash",
+            "features_schema_version",
         ]

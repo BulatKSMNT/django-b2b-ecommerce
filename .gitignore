@@ -167,3 +167,13 @@ dmypy.json
 
 /docs
 /ops
+!/ops/
+/ops/*
+!/ops/cron/
+/ops/cron/*
+!/ops/cron/lider-crm.example
+/.runtime/
+CRM_INTEGRATION.md
+DEMO_DATA.md
+ROUTES_AND_PERMISSIONS.md
+SCORING_INTEGRATION.md

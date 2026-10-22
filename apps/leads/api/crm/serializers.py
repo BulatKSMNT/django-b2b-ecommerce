@@ -198,6 +198,7 @@ class PageQuerySerializer(DateRangeQuerySerializer):
 
 
 class LeadQuerySerializer(PageQuerySerializer):
+    closed = serializers.BooleanField(required=False)
     status = serializers.ChoiceField(choices=Lead.Status.choices, required=False)
     source = serializers.ChoiceField(choices=Lead.Source.choices, required=False)
     priority = serializers.ChoiceField(choices=LeadScore.Priority.choices, required=False)
@@ -215,6 +216,7 @@ class LeadQuerySerializer(PageQuerySerializer):
 
 
 class QueueQuerySerializer(PageQuerySerializer):
+    sla_priority = serializers.ChoiceField(choices=LeadScore.Priority.choices, required=False)
     source = serializers.ChoiceField(choices=Lead.Source.choices, required=False)
     ordering_fields = {"id", "created_at", "source"}
     default_ordering = "created_at"
@@ -263,6 +265,7 @@ class BehaviorQuerySerializer(PageQuerySerializer):
 
 
 class TeamQuerySerializer(PageQuerySerializer):
+    assignable = serializers.BooleanField(required=False)
     role = serializers.ChoiceField(choices=EmployeeProfile.Role.choices, required=False)
     is_active = serializers.BooleanField(required=False)
     is_available = serializers.BooleanField(required=False)

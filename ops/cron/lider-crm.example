@@ -1,0 +1,5 @@
+# Example for the project operator's user crontab (crontab -e).
+# Verify the checkout path and Docker access; append without replacing other jobs.
+# Install safely using: python scripts/install_cron.py (after a successful manual run).
+*/10 * * * * /bin/bash /home/bulat/code/diploma/django-b2b-ecommerce/scripts/run_scheduled_job.sh scoring
+* * * * * /bin/bash /home/bulat/code/diploma/django-b2b-ecommerce/scripts/run_scheduled_job.sh sla

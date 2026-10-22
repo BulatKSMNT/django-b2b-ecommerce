@@ -1,13 +1,15 @@
 <div data-detail-panel="comments" hidden>
     <div id="detail-comments" class="space-y-4 mb-6"></div>
+    {% include "crm/includes/pagination.html" with pager_id="comments" %}
 
     <form id="comment-form">
         <label class="field-label" for="comment-body">Добавить комментарий</label>
         <textarea
             id="comment-body"
+            name="text"
             class="field"
             rows="4"
-            maxlength="5000"
+            maxlength="10000"
             required
             placeholder="Напишите внутренний комментарий"
         ></textarea>
@@ -18,9 +20,10 @@
             </span>
 
             <div class="flex items-center gap-3">
-                <span id="comment-counter" class="text-xs text-muted">0 / 5000</span>
+                <span id="comment-counter" class="text-xs text-muted">0 / 10000</span>
                 <button class="btn btn-primary" type="submit">Добавить</button>
             </div>
         </div>
+        <div id="comment-error" class="text-sm text-red-700 mt-3" role="alert" hidden></div>
     </form>
 </div>

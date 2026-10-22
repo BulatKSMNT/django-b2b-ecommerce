@@ -6,7 +6,7 @@
 {% block content %}
 <div class="page-heading">
     <div>
-        <a href="/crm/leads/" class="text-link inline-flex items-center gap-1 mb-3">
+        <a href="{% url 'crm:lead_list' %}" class="text-link inline-flex items-center gap-1 mb-3">
             <span class="material-symbols-outlined text-base">arrow_back</span>
             К списку
         </a>
@@ -150,6 +150,7 @@
                     Факторы оценки
                 </summary>
                 <ul id="detail-factors" class="text-sm space-y-2 mt-3"></ul>
+                <dl id="detail-features" class="info-box text-xs mt-3 space-y-2"></dl>
             </details>
         </section>
 
@@ -188,7 +189,7 @@
                 <button
                     type="button"
                     class="text-link"
-                    data-dialog="reassign"
+                    data-dialog="assign"
                     id="assignee-button"
                 >
                     Переназначить

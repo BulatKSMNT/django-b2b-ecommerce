@@ -1,5 +1,6 @@
 import random
 from datetime import timedelta
+from django.conf import settings
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 from django.db import transaction
@@ -85,8 +86,9 @@ class Command(BaseCommand):
                             line_total=(prod.price or 0) * 2
                         )
 
-                # Запускаем ML-скоринг для заявки, чтобы она попала в блок "Горячие лиды"
-                score_lead(lead)
+                # HTTP is handled by the persisted queue after this transaction commits.
+                if settings.SCORING_BACKEND == 'local':
+                    score_lead(lead)
 
         # Хак для обновления дат у PageVisit и UserEvent (так как auto_now_add мешает при создании)
         for model in [PageVisit, UserEvent]:
@@ -96,3 +98,5 @@ class Command(BaseCommand):
                 model.objects.filter(pk=item.pk).update(created_at=fake_date)
 
         self.stdout.write(self.style.SUCCESS("Трафик успешно сгенерирован! Обновите дашборд."))
+        if settings.SCORING_BACKEND == 'http':
+            self.stdout.write("Скоринг новых заявок ожидает score_leads --pending или cron.")

@@ -3,7 +3,7 @@
 <aside id="crm-sidebar" class="crm-sidebar">
     <div class="flex items-center justify-between px-3 mb-8">
         <div>
-            <a href="/crm/" class="text-xl font-extrabold text-primary">
+            <a href="{% url 'crm:dashboard' %}" class="text-xl font-extrabold text-primary">
                 LIDER
             </a>
             <p class="text-xs text-muted mt-1">Рабочий кабинет</p>
@@ -22,36 +22,38 @@
     </div>
 
     <nav class="flex-1 space-y-1" aria-label="Основная навигация">
-        <a href="/crm/" class="nav-link" data-nav="dashboard">
+        <a href="{% url 'crm:dashboard' %}" class="nav-link" data-nav="dashboard">
             <span class="material-symbols-outlined" aria-hidden="true">
                 dashboard
             </span>
             Обзор
         </a>
 
-        <a href="/crm/leads/" class="nav-link" data-nav="lead_list">
+        <a href="{% url 'crm:lead_list' %}" class="nav-link" data-nav="lead_list">
             <span class="material-symbols-outlined" aria-hidden="true">
                 assignment
             </span>
             Заявки
         </a>
 
-        <a href="/crm/queue/" class="nav-link" data-nav="queue">
+        <a href="{% url 'crm:queue' %}" class="nav-link" data-nav="queue">
             <span class="material-symbols-outlined" aria-hidden="true">
                 view_list
             </span>
             Общая очередь
         </a>
 
-        <a href="/crm/team/" class="nav-link" data-nav="team">
+        {% if crm_employee.permissions.view_team %}
+        <a href="{% url 'crm:team' %}" class="nav-link" data-nav="team">
             <span class="material-symbols-outlined" aria-hidden="true">
                 group
             </span>
             Команда
         </a>
+        {% endif %}
 
         <a
-            href="/crm/notifications/"
+            href="{% url 'crm:notifications' %}"
             class="nav-link"
             data-nav="notifications"
         >
@@ -61,8 +63,9 @@
             Уведомления
         </a>
 
+        {% if crm_employee.permissions.manage_sla %}
         <a
-            href="/crm/settings/sla/"
+            href="{% url 'crm:sla_settings' %}"
             class="nav-link"
             data-nav="sla_settings"
         >
@@ -71,14 +74,15 @@
             </span>
             Настройки SLA
         </a>
+        {% endif %}
     </nav>
 
     <div class="border-t border-line pt-5 mt-6 px-3">
         <div class="flex items-center gap-3">
-            <div class="avatar">ДВ</div>
+            <div class="avatar">{{ crm_user_name|slice:":1" }}</div>
             <div>
-                <p class="text-sm font-semibold">Дмитрий Волков</p>
-                <p class="text-xs text-muted mt-1">Руководитель · демо</p>
+                <p class="text-sm font-semibold" id="shell-name">{{ crm_user_name }}</p>
+                <p class="text-xs text-muted mt-1" id="shell-role">{{ crm_role_label }}</p>
             </div>
         </div>
     </div>

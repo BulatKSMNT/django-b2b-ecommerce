@@ -52,6 +52,9 @@ server-side tracking, аналитические агрегаты и rule-based 
 комментарии, контакты, история, SLA и внутренние уведомления.
 Контракт REST API, миграции и команды запуска: [управление заявками](docs/lead-management.md).
 API готовых страниц `/api/v1/crm/`: [контракты CRM](docs/crm-api.md).
+Кабинет `/crm/`: [интеграция фронтенда, запуск и проверки](CRM_INTEGRATION.md).
+Учебные товары и заявки: [наполнение базы без дублей](DEMO_DATA.md).
+HTTP-скоринг, конфигурация весов и cron: [запуск и проверки интеграции](SCORING_INTEGRATION.md).
 Сроки обработки, приоритет по умолчанию `medium` и фоновый запуск:
 [SLA и напоминания](docs/sla-reminders.md).
 Состояния скоринга, история поведения и показатели кабинета:
@@ -138,7 +141,7 @@ API готовых страниц `/api/v1/crm/`: [контракты CRM](docs/
 docker compose exec -T web python manage.py score_leads --pending --limit 100
 ```
 
-Рекомендуемый запуск — раз в минуту; [пример cron](ops/cron/lider-crm.example).
+Скоринг запускается раз в 10 минут, SLA — раз в минуту; [пример cron](ops/cron/lider-crm.example).
 Ошибки не удаляют последнюю оценку и не блокируют обработку заявки.
 `--failed` повторяет неудачные расчёты, `--lead-id ID` и `--all` принудительно
 пересчитывают выбранную заявку или все заявки. Правила оценки остаются прежними.
@@ -162,7 +165,8 @@ docker compose exec -T web python manage.py score_leads --pending --limit 100
 services/lead_scoring_api/
 ```
 
-Он реализует независимый REST endpoint для rule-based скоринга лидов.
+Он рассчитывает оценки по запросам Django. Правила и версии хранятся в
+`shared/lead_scoring/config/rules.json`; запись результата и очередь принадлежат Django.
 
 Сервис демонстрирует:
 
@@ -270,13 +274,13 @@ flowchart TB
         API[Django REST Framework API]
         Admin[Django Admin and Analytics Dashboard]
         Tracking[Tracking Middleware]
-        Scoring[Internal Rule-based Scoring]
+        Scoring[Scoring client and persisted queue]
         Commands[Analytics Management Commands]
     end
 
     DB[(PostgreSQL)]
 
-    subgraph FastAPIService[Independent FastAPI service]
+    subgraph FastAPIService[FastAPI scoring service]
         Endpoint[POST /api/v1/score]
         ScoringCore[Rule-based Scoring Engine]
     end
@@ -295,10 +299,10 @@ flowchart TB
     Scoring --> DB
     Commands --> DB
 
-    Client --> Endpoint
+    Commands --> Scoring
+    Scoring -->|HTTP with service token| Endpoint
     Endpoint --> ScoringCore
 
-    DjangoApplication -. planned HTTP integration .-> FastAPIService
 ```
 
 Проект состоит из двух независимо запускаемых компонентов:
@@ -308,7 +312,7 @@ flowchart TB
    - предоставляет DRF API;
    - собирает пользовательские события;
    - строит аналитические агрегаты;
-   - выполняет внутренний rule-based scoring;
+   - собирает признаки, вызывает FastAPI и сохраняет результат скоринга;
    - предоставляет административный аналитический dashboard.
 
 2. **FastAPI scoring service**
@@ -317,12 +321,10 @@ flowchart TB
    - рассчитывает score и priority;
    - возвращает структурированное объяснение результата.
 
-На текущем этапе Django использует собственную реализацию скоринга.
-FastAPI-сервис работает независимо и демонстрирует возможность выделения
-вычислительной логики в отдельный сервис.
-
-HTTP-интеграция Django с FastAPI обозначена на схеме пунктиром и находится
-в планах развития.
+В Docker выбран `SCORING_BACKEND=http`. Для автономной разработки доступен
+явный режим `local`, использующий тот же движок. Автоматического переключения
+при ошибках нет. Django хранит очередь и повторяет временные ошибки по расписанию;
+FastAPI получает только признаки и не подключается к PostgreSQL.
 
 ---
 
@@ -444,6 +446,7 @@ python manage.py score_leads --all --limit 100
 
 ```bash
 cp .env.docker.example .env.docker
+python3 scripts/configure_scoring.py
 ```
 
 Пример:
@@ -622,8 +625,10 @@ http://127.0.0.1:8000
 В отдельном терминале:
 
 ```bash
-cd services/lead_scoring_api
-uvicorn app.main:app --reload --port 8001
+set -a
+. ./.env.scoring
+set +a
+PYTHONPATH=.:services/lead_scoring_api uvicorn app.main:app --reload --port 8001
 ```
 
 FastAPI будет доступен по адресу:
@@ -752,14 +757,20 @@ curl http://127.0.0.1:8001/health
 ```json
 {
   "status": "ok",
-  "service": "lead_scoring_api"
+  "service": "lead_scoring_api",
+  "model_version": "1.0",
+  "rules_hash": "SHA-256 конфигурации (64 hex-символа)"
 }
 ```
 
 ### Рассчитать score по признакам лида
 
 ```bash
+set -a
+. ./.env.scoring
+set +a
 curl -X POST http://127.0.0.1:8001/api/v1/score \
+  -H "Authorization: Bearer $SCORING_API_TOKEN" \
   -H "Content-Type: application/json" \
   -d '{
     "source": "cart",
@@ -774,23 +785,9 @@ curl -X POST http://127.0.0.1:8001/api/v1/score \
   }'
 ```
 
-Пример ответа:
-
-```json
-{
-  "score": 100.0,
-  "priority": "high",
-  "model_name": "rule_based_fastapi_scoring",
-  "model_version": "1.0",
-  "explanation": [
-    {
-      "code": "source_cart",
-      "label": "Lead was created from cart",
-      "points": 25
-    }
-  ]
-}
-```
+Ответ содержит `score`, `priority`, полный список факторов `explanation`,
+`model_name`, `model_version`, `rules_hash` и `features_schema_version`.
+Без корректного сервисного токена endpoint возвращает 401.
 
 ---
 
@@ -811,8 +808,7 @@ python manage.py test
 ### FastAPI
 
 ```bash
-cd services/lead_scoring_api
-pytest
+PYTHONPATH=.:services/lead_scoring_api python -m pytest services/lead_scoring_api/tests tests/scoring
 ```
 
 ### Запуск в Docker
@@ -821,13 +817,15 @@ Django:
 
 ```bash
 docker compose exec web python manage.py check
-docker compose exec web python manage.py test
+docker compose exec web python manage.py test --settings=config.settings.test_postgres
 ```
 
 FastAPI:
 
 ```bash
-docker compose exec scoring-api pytest
+docker compose run --rm --no-deps -v "$PWD:/workspace:ro" -w /workspace \
+  -e PYTHONPATH=/workspace:/workspace/services/lead_scoring_api scoring-api \
+  pytest -q -p no:cacheprovider services/lead_scoring_api/tests tests/scoring
 ```
 
 ### Проверка OpenAPI schema
@@ -847,8 +845,8 @@ GitHub Actions автоматически запускает проверки п
 4. запускает Django-тесты;
 5. запускает FastAPI-тесты через `pytest`.
 
-Для ускорения Django-тестов в CI используется SQLite. PostgreSQL
-используется в Docker Compose и в основном локальном сценарии запуска.
+Django-тесты в CI используют PostgreSQL 17, включая проверки блокировок.
+Также проверяются JavaScript-транспорт, миграции и OpenAPI-контракт.
 
 ---
 
@@ -963,8 +961,10 @@ python manage.py runserver
 Запустить FastAPI:
 
 ```bash
-cd services/lead_scoring_api
-uvicorn app.main:app --reload --port 8001
+set -a
+. ./.env.scoring
+set +a
+PYTHONPATH=.:services/lead_scoring_api uvicorn app.main:app --reload --port 8001
 ```
 
 ---
@@ -992,18 +992,17 @@ uvicorn app.main:app --reload --port 8001
 
 - screenshots для README;
 - demo data seed command;
-- интеграция Django scoring backend с FastAPI-сервисом;
 - production-like Docker setup с Gunicorn/Nginx.
 
 ---
 ## Планы развития
 
-- [ ] интегрировать Django со scoring-сервисом через HTTP;
-- [ ] добавить timeout, retry и fallback для обращения к scoring API;
+- [x] интегрировать Django со scoring-сервисом через HTTP;
+- [x] добавить timeout и отложенные повторные попытки без автоматического fallback;
 - [ ] добавить demo data seed command для каталога;
 - [ ] настроить Ruff для линтинга и форматирования;
-- [ ] добавить PostgreSQL integration tests;
-- [ ] добавить планирование аналитических задач;
+- [x] добавить PostgreSQL integration tests;
+- [x] добавить cron для скоринга и SLA;
 - [ ] подготовить production-конфигурацию с Gunicorn;
 - [ ] добавить health check для Django-приложения;
 - [ ] добавить структурированное логирование;
@@ -1016,4 +1015,3 @@ uvicorn app.main:app --reload --port 8001
 
 - GitHub: [BulatKSMNT](https://github.com/BulatKSMNT)
 - Telegram: [@khat911](https://t.me/khat911)
-

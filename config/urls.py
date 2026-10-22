@@ -22,6 +22,7 @@ urlpatterns = [
         name="api-docs",
     ),
     path("api/v1/", include("apps.api.urls")),
+    path("crm/", include("apps.leads.crm_urls")),
 
     path("", include(("apps.pages.urls", "pages"), namespace="pages")),
     path("catalog/", include(("apps.catalog.urls", "catalog"), namespace="catalog")),

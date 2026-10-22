@@ -86,6 +86,8 @@ class CRMBaseMixin:
             "message": str(message or "Проверьте параметры запроса."),
             "details": {} if message else payload,
         }}
+        if isinstance(exc, exceptions.NotAuthenticated):
+            response.data["error"]["details"]["authentication_required"] = True
         return response
 
     def validated(self, serializer_class, data):

@@ -31,7 +31,7 @@
                 id="queue-search"
                 class="field"
                 type="search"
-                placeholder="Номер или предмет обращения"
+                placeholder="Точный номер заявки"
             >
         </div>
         <div>
@@ -74,6 +74,7 @@
     </div>
 
     <div id="queue-mobile" class="mobile-list"></div>
+    {% include "crm/includes/pagination.html" with pager_id="queue" %}
 
     <div id="queue-empty" class="empty-state" hidden>
         <span class="material-symbols-outlined text-primary text-3xl">

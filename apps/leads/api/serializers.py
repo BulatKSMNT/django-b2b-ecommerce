@@ -44,6 +44,7 @@ class LeadListSerializer(serializers.ModelSerializer):
     total_amount = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
 
     score_summary = serializers.SerializerMethodField()
+    assignee_name = serializers.SerializerMethodField()
     scoring = LeadScoringStatusSerializer(source="*", read_only=True)
     sla = LeadSLASerializer(source="*", read_only=True, allow_null=True)
     next_action_reminder = NextActionReminderSerializer(source="*", read_only=True)
@@ -57,6 +58,7 @@ class LeadListSerializer(serializers.ModelSerializer):
             "status",
             "status_label",
             "assignee_id",
+            "assignee_name",
             "version",
             "next_action",
             "next_action_at",
@@ -87,6 +89,9 @@ class LeadListSerializer(serializers.ModelSerializer):
             "model_version": score.model_version,
             "predicted_at": score.predicted_at,
         }
+
+    def get_assignee_name(self, obj: Lead) -> str | None:
+        return (obj.assignee.get_full_name() or obj.assignee.username) if obj.assignee_id else None
 
 
 class LeadDetailSerializer(LeadListSerializer):

@@ -55,6 +55,12 @@ jobs:
       - name: Run Django Checks
         run: python manage.py check
 
+      - name: Check CRM JavaScript and transport
+        run: |
+          node --check static/crm/js/api.js
+          node --check static/crm/js/crm.js
+          node tests/crm/transport.test.cjs
+
       - name: Run Django Tests
         run: python manage.py test --settings=config.settings.test_postgres --noinput
 
@@ -84,5 +90,4 @@ jobs:
 
       - name: Run Pytest
         run: |
-          cd services/lead_scoring_api
-          pytest
+          PYTHONPATH=.:services/lead_scoring_api python -m pytest services/lead_scoring_api/tests tests/scoring

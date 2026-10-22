@@ -1,5 +1,6 @@
 import logging
 import uuid
+from time import monotonic
 from datetime import timedelta
 from decimal import Decimal, ROUND_HALF_UP
 
@@ -13,6 +14,8 @@ from apps.leads.models import Lead
 
 from .models import LeadScore, LeadScoringState
 from .predictors import build_lead_features, score_lead_features
+from .scoring_client import ScoringBackendError, calculate_remote
+from shared.lead_scoring.validation import validate_result
 
 logger = logging.getLogger(__name__)
 SCORING_STATES = ["missing", "pending", "ready", "error"]
@@ -51,6 +54,8 @@ def scoring_summary(lead):
         "started_at": state.started_at if state else None,
         "finished_at": state.finished_at if state else None,
         "error_code": (state.error_code or None) if state else None,
+        "attempt_count": state.attempt_count if state else 0,
+        "next_attempt_at": state.next_attempt_at if state else None,
     }
 
 
@@ -63,6 +68,8 @@ def _queue_locked(lead):
     state.requested_at = timezone.now()
     state.started_at = state.finished_at = state.lease_expires_at = state.attempt_token = None
     state.error_code = ""
+    state.attempt_count = 0
+    state.next_attempt_at = None
     state.save()
     return state
 
@@ -80,6 +87,8 @@ def pending_scores(now=None):
     now = now or timezone.now()
     return LeadScoringState.objects.filter(status="pending").filter(
         Q(lease_expires_at__isnull=True) | Q(lease_expires_at__lte=now)
+    ).filter(
+        Q(next_attempt_at__isnull=True) | Q(next_attempt_at__lte=now)
     ).order_by("requested_at", "lead_id")
 
 
@@ -90,13 +99,23 @@ def _begin_calculation(lead_id, force):
             return None
         state = _queue_locked(lead) if force else LeadScoringState.objects.filter(lead=lead).first()
         now = timezone.now()
-        if state is None or state.status != "pending" or (state.lease_expires_at and state.lease_expires_at > now):
+        if (state is None or state.status != "pending" or (state.lease_expires_at and state.lease_expires_at > now)
+                or (state.next_attempt_at and state.next_attempt_at > now)):
             raise ScoringBusy("Расчёт уже выполняется или запрос больше не ожидает обработки.")
+        if state.attempt_count >= settings.SCORING_MAX_ATTEMPTS:
+            state.status = "error"
+            state.error_code = "attempts_exhausted"
+            state.finished_at = now
+            state.lease_expires_at = state.next_attempt_at = None
+            state.save()
+            return "exhausted"
         state.attempt_token = uuid.uuid4()
+        state.attempt_count += 1
+        state.next_attempt_at = None
         state.started_at = now
         state.finished_at = None
         state.lease_expires_at = now + timedelta(seconds=settings.LEAD_SCORING_LEASE_SECONDS)
-        state.save(update_fields=["attempt_token", "started_at", "finished_at", "lease_expires_at"])
+        state.save(update_fields=["attempt_token", "attempt_count", "next_attempt_at", "started_at", "finished_at", "lease_expires_at"])
         return state.requested_revision, state.attempt_token
 
 
@@ -115,16 +134,28 @@ def process_score_lead(lead_id: int, *, force=False):
     attempt = _begin_calculation(lead_id, force)
     if attempt is None:
         return None
+    if attempt == "exhausted":
+        logger.error("scoring lead=%s code=attempts_exhausted", lead_id)
+        raise ScoringUnavailable("Исчерпаны попытки расчёта. Обработка заявки доступна.")
     revision, token = attempt
+    started = monotonic()
     try:
         lead = Lead.objects.select_related("profile", "visitor").prefetch_related(
             "items", "items__product", "items__product__category"
         ).get(pk=lead_id)
         features = build_lead_features(lead)
-        result = score_lead_features(features)
+        if settings.SCORING_BACKEND == "http":
+            result = calculate_remote(features, request_id=token)
+        elif settings.SCORING_BACKEND == "local":
+            result = score_lead_features(features)
+        else:
+            raise ScoringBackendError("configuration_error")
+        validate_result(result)
         defaults = {
             "score": _to_decimal(result["score"]), "priority": result["priority"],
-            "model_name": "rule_based_lead_scoring", "model_version": "1.0",
+            "model_name": result["model_name"], "model_version": result["model_version"],
+            "calculation_backend": settings.SCORING_BACKEND, "rules_hash": result["rules_hash"],
+            "features_schema_version": result["features_schema_version"],
             "features": features, "explanation": {"reasons": result["explanation"]},
         }
         with transaction.atomic():
@@ -134,21 +165,29 @@ def process_score_lead(lead_id: int, *, force=False):
             state.completed_revision = revision
             state.finished_at = timezone.now()
             state.lease_expires_at = None
+            state.next_attempt_at = None
             state.error_code = ""
-            state.save(update_fields=["status", "completed_revision", "finished_at", "lease_expires_at", "error_code"])
+            state.save(update_fields=["status", "completed_revision", "finished_at", "lease_expires_at", "next_attempt_at", "error_code"])
+        logger.info("scoring lead=%s revision=%s token=%s backend=%s version=%s duration_ms=%.1f result=ready",
+                    lead_id, revision, token, settings.SCORING_BACKEND, result["model_version"], (monotonic() - started) * 1000)
         return score_obj
     except ScoringBusy:
         raise
     except Exception as exc:
-        logger.exception("Failed to score lead %s", lead_id)
+        code = exc.code if isinstance(exc, ScoringBackendError) else "calculation_failed"
+        retryable = isinstance(exc, ScoringBackendError) and exc.retryable
         with transaction.atomic():
             state = _current_attempt(lead_id, revision, token)
-            state.status = "error"
-            state.error_code = "calculation_failed"
+            retry = retryable and state.attempt_count < settings.SCORING_MAX_ATTEMPTS
+            state.status = "pending" if retry else "error"
+            state.next_attempt_at = timezone.now() + timedelta(seconds=settings.SCORING_RETRY_BASE_SECONDS * 2 ** (state.attempt_count - 1)) if retry else None
+            state.error_code = code
             state.finished_at = timezone.now()
             state.lease_expires_at = None
-            state.save(update_fields=["status", "error_code", "finished_at", "lease_expires_at"])
-        raise ScoringUnavailable("Не удалось рассчитать оценку. Обработка заявки доступна.") from exc
+            state.save(update_fields=["status", "error_code", "finished_at", "lease_expires_at", "next_attempt_at"])
+        logger.error("scoring lead=%s revision=%s token=%s backend=%s attempt=%s code=%s retry=%s duration_ms=%.1f",
+                     lead_id, revision, token, settings.SCORING_BACKEND, state.attempt_count, code, retry, (monotonic() - started) * 1000)
+        raise ScoringUnavailable("Не удалось рассчитать оценку. Обработка заявки доступна.") from None
 
 
 def score_lead(lead: Lead) -> LeadScore:

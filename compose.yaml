@@ -8,6 +8,7 @@ services:
     command: python manage.py runserver 0.0.0.0:8000
     env_file:
       - .env.docker
+      - .env.scoring
     ports:
       - "8000:8000"
     volumes:
@@ -34,12 +35,24 @@ services:
 
   scoring-api:
     build:
-      context: ./services/lead_scoring_api
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: services/lead_scoring_api/Dockerfile
     container_name: django-b2b-ecommerce-scoring-api
     restart: unless-stopped
+    env_file:
+      - .env.scoring
+    environment:
+      SCORING_RULES_FILE: /service/shared/lead_scoring/config/rules.json
+    volumes:
+      - ./shared/lead_scoring/config:/service/shared/lead_scoring/config:ro
     ports:
-      - "8001:8001"
+      - "127.0.0.1:8001:8001"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=2)"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
 
 volumes:
   django_b2b_postgres_data:

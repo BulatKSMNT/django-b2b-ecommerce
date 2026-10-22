@@ -16,7 +16,7 @@
         rel="stylesheet"
     >
 
-    <!-- Подключение из исходных макетов. Пока сохраняем для вёрстки. -->
+    <!-- Существующий стек оформления кабинета. -->
     <script src="https://cdn.tailwindcss.com?plugins=forms"></script>
     <script src="{% static 'crm/js/theme.js' %}"></script>
 
@@ -31,7 +31,16 @@
 
     <main class="crm-main">
         <div class="crm-content">
-            {% block content %}{% endblock %}
+            <div id="page-status" class="notice mb-5" role="status" aria-live="polite">Загрузка…</div>
+            <div id="page-error" class="notice mb-5" role="alert" hidden>
+                <p id="page-error-text"></p>
+                <button id="page-retry" type="button" class="text-link mt-3">Повторить загрузку</button>
+                <a id="session-login" class="text-link mt-3" href="{{ crm_config.login_url }}" target="_blank" rel="noopener" hidden>Войти снова в новой вкладке</a>
+            </div>
+            <noscript><p class="notice">Для работы кабинета включите JavaScript.</p></noscript>
+            <div id="crm-page-content" aria-busy="true" inert>
+                {% block content %}{% endblock %}
+            </div>
         </div>
     </main>
 
@@ -45,8 +54,9 @@
         hidden
     ></div>
 
-    <!-- Демонстрационные данные заменяются API при интеграции. -->
-    <script src="{% static 'crm/js/demo-data.js' %}" defer></script>
+    <div hidden>{% csrf_token %}</div>
+    {{ crm_config|json_script:"crm-config" }}
+    <script src="{% static 'crm/js/api.js' %}" defer></script>
     <script src="{% static 'crm/js/crm.js' %}" defer></script>
 
     {% block extra_js %}{% endblock %}

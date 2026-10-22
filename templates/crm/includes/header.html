@@ -19,19 +19,23 @@
     </div>
 
     <div class="flex items-center gap-3">
-        <span class="badge badge-neutral hidden sm:inline-flex">
-            Демонстрационный режим
+        <span id="header-role" class="badge badge-neutral hidden sm:inline-flex">
+            {{ crm_role_label }}
         </span>
 
         <a
-            href="/crm/notifications/"
+            href="{% url 'crm:notifications' %}"
             class="icon-button relative"
             aria-label="Открыть уведомления"
         >
             <span class="material-symbols-outlined" aria-hidden="true">
                 notifications
             </span>
-            <span id="header-unread" class="notification-counter">3</span>
+            <span id="header-unread" class="notification-counter" hidden></span>
         </a>
+        <form method="post" action="{% url 'logout' %}">
+            {% csrf_token %}
+            <button type="submit" class="text-link">Выйти</button>
+        </form>
     </div>
 </header>
