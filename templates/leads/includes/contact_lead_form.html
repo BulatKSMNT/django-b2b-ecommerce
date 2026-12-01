@@ -1,5 +1,7 @@
 <form method="post" action="{% url 'leads:create_contact' %}" class="flex flex-col gap-6 md:gap-8 w-full">
     {% csrf_token %}
+    {{ form.submission_id }}
+    {% if form.submission_id.errors %}<p class="text-error">Обновите страницу и повторите отправку.</p>{% endif %}
     <input type="hidden" name="next" value="{{ request.get_full_path }}">
 
     <!-- Вывод общих ошибок -->

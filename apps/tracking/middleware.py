@@ -2,12 +2,14 @@ import logging
 from time import perf_counter
 
 from django.conf import settings
+from .privacy import is_private_path
 
 from .services import (
     ensure_visitor,
     get_excluded_path_prefixes,
     get_tracking_cookie_age,
     get_tracking_cookie_name,
+    is_bot_request,
     record_page_visit,
 )
 
@@ -16,6 +18,8 @@ logger = logging.getLogger(__name__)
 
 def is_tracking_excluded_path(request) -> bool:
     path = request.path or "/"
+    if is_private_path(path):
+        return True
 
     for prefix in get_excluded_path_prefixes():
         if prefix and path.startswith(prefix):
@@ -29,7 +33,7 @@ class VisitorMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        if is_tracking_excluded_path(request):
+        if is_tracking_excluded_path(request) or is_bot_request(request):
             return self.get_response(request)
 
         ensure_visitor(request)
@@ -53,7 +57,7 @@ class PageVisitMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        if is_tracking_excluded_path(request):
+        if is_tracking_excluded_path(request) or is_bot_request(request):
             return self.get_response(request)
 
         started_at = perf_counter()

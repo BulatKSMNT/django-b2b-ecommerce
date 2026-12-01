@@ -301,7 +301,8 @@ def create_sla_policy(*, actor, response_minutes, resolution_minutes, default_pr
     previous = SLAPolicy.objects.order_by("-version").first()
     default_priority = previous.default_priority if default_priority is None else default_priority
     warning_percent = previous.warning_percent if warning_percent is None else warning_percent
-    priority_overrides = {} if priority_overrides is None else priority_overrides
+    # Omitted overrides keep the previous version's values; pass {} to clear them explicitly.
+    priority_overrides = previous.priority_overrides if priority_overrides is None else priority_overrides
     validate_deadlines(response_minutes, resolution_minutes)
     validate_policy(default_priority, priority_overrides, warning_percent)
     version = previous.version + 1

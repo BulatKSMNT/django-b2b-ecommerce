@@ -1,10 +1,13 @@
 from decimal import Decimal
 
+from django.core.cache import cache
 from django.db.models import Prefetch, Sum, F
+from django.db.models.functions import Least
 
 from apps.accounts.services import ensure_user_has_default_profile
 from apps.catalog.models import Product, ProductImage
 
+from .forms import MAX_CART_QUANTITY
 from .models import Cart, CartItem, FavoriteItem
 
 SESSION_CART_KEY = "shop_cart"
@@ -40,13 +43,22 @@ def _save_session_favorites(request, favorites: list[int]) -> None:
     request.session.modified = True
 
 
+def shop_counters_cache_key(profile_id) -> str:
+    return f"shop_counters_{profile_id}"
+
+
+def invalidate_shop_counters(profile) -> None:
+    if profile is not None:
+        cache.delete(shop_counters_cache_key(profile.id))
+
+
 def get_or_create_cart(profile):
     cart, _ = Cart.objects.get_or_create(profile=profile)
     return cart
 
 
 def add_product_to_cart(request, product: Product, quantity: int = 1) -> None:
-    quantity = max(1, int(quantity))
+    quantity = min(max(1, int(quantity)), MAX_CART_QUANTITY)
     profile = _get_profile_for_request(request)
 
     if profile:
@@ -57,17 +69,18 @@ def add_product_to_cart(request, product: Product, quantity: int = 1) -> None:
             defaults={"quantity": quantity},
         )
         if not created:
-            item.quantity = F("quantity") + quantity
+            item.quantity = Least(F("quantity") + quantity, MAX_CART_QUANTITY)
             item.save(update_fields=["quantity", "updated_at"])
+        invalidate_shop_counters(profile)
         return
 
     session_cart = _get_session_cart(request)
     key = str(product.id)
-    session_cart[key] = session_cart.get(key, 0) + quantity
+    session_cart[key] = min(session_cart.get(key, 0) + quantity, MAX_CART_QUANTITY)
     _save_session_cart(request, session_cart)
 
 def set_product_quantity(request, product: Product, quantity: int) -> None:
-    quantity = int(quantity)
+    quantity = min(int(quantity), MAX_CART_QUANTITY)
     profile = _get_profile_for_request(request)
 
     if profile:
@@ -77,13 +90,12 @@ def set_product_quantity(request, product: Product, quantity: int) -> None:
         if quantity <= 0:
             if item:
                 item.delete()
-            return
-
-        if item:
+        elif item:
             item.quantity = quantity
             item.save(update_fields=["quantity", "updated_at"])
         else:
             CartItem.objects.create(cart=cart, product=product, quantity=quantity)
+        invalidate_shop_counters(profile)
         return
 
     session_cart = _get_session_cart(request)
@@ -108,6 +120,7 @@ def clear_cart(request) -> None:
         cart = Cart.objects.filter(profile=profile).first()
         if cart:
             cart.items.all().delete()
+        invalidate_shop_counters(profile)
         return
 
     _save_session_cart(request, {})
@@ -261,6 +274,7 @@ def toggle_favorite(request, product: Product) -> bool:
             profile=profile,
             product=product,
         )
+        invalidate_shop_counters(profile)
         if created:
             return True
 
@@ -289,7 +303,7 @@ def get_favorite_products(request) -> list[Product]:
         favorite_items = (
             FavoriteItem.objects.filter(profile=profile)
             .select_related("product", "product__category")
-            .prefetch_related("product__images")
+            .prefetch_related("product__images", "product__attribute_values__attribute")
             .order_by("-created_at")
         )
         return [item.product for item in favorite_items if item.product.is_active]
@@ -301,7 +315,7 @@ def get_favorite_products(request) -> list[Product]:
     products = (
         Product.objects.filter(id__in=favorite_ids, is_active=True)
         .select_related("category")
-        .prefetch_related(product_images_prefetch)
+        .prefetch_related(product_images_prefetch, "attribute_values__attribute")
     )
     product_map = {product.id: product for product in products}
 
@@ -329,9 +343,11 @@ def merge_session_shop_state_to_profile(request, profile) -> None:
 
         _save_session_favorites(request, [])
 
+    invalidate_shop_counters(profile)
+
 
 def add_product_to_cart_for_profile(profile, product: Product, quantity: int = 1) -> None:
-    quantity = max(1, int(quantity))
+    quantity = min(max(1, int(quantity)), MAX_CART_QUANTITY)
     cart = get_or_create_cart(profile)
 
     item, created = CartItem.objects.get_or_create(
@@ -340,5 +356,5 @@ def add_product_to_cart_for_profile(profile, product: Product, quantity: int = 1
         defaults={"quantity": quantity},
     )
     if not created:
-        item.quantity = F("quantity") + quantity
+        item.quantity = Least(F("quantity") + quantity, MAX_CART_QUANTITY)
         item.save(update_fields=["quantity", "updated_at"])

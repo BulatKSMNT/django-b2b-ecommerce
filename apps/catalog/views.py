@@ -108,7 +108,9 @@ def product_detail(request, category_slug, product_slug):
         .order_by("sort_order", "name")
     )
 
-    record_product_view(request, product)
+    # Снятые с публикации товары и категории открываются по прямой ссылке, но в аналитику не попадают.
+    if product.is_active and category.is_active:
+        record_product_view(request, product)
 
     context = {
         "category": category,

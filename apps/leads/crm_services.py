@@ -77,11 +77,11 @@ def current_employee(actor):
 
 
 def lead_actions(actor, lead, cycle=None, *, queue=False, employee=None):
+    # current_employee() already enforces the employee role; the queue passes it in once per page.
     employee = employee or current_employee(actor)
     if not queue:
         require_lead_access(actor, lead)
     else:
-        require_employee(actor)
         if lead.status != Lead.Status.NEW or lead.assignee_id:
             return {"claim": False, "assign": False}
     is_open = lead.status not in CLOSED_STATUSES

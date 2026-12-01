@@ -42,7 +42,7 @@ def test_contact_lead_gets_low_priority():
 
     assert payload["score"] < 40
     assert payload["priority"] == "low"
-    assert payload["model_name"] == "rule_based_fastapi_scoring"
+    assert payload["model_name"] == "rule_based_lead_scoring"
 
 
 def test_cart_lead_gets_high_priority():

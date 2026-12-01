@@ -41,6 +41,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "apps.accounts.rate_limits.PublicRateLimitMiddleware",
     "apps.accounts.middleware.ActiveProfileMiddleware",
     "apps.tracking.middleware.VisitorMiddleware",
     "apps.tracking.middleware.PageVisitMiddleware",
@@ -131,6 +132,11 @@ LOGGING = {
 }
 
 AUTH_USER_MODEL = "accounts.User"
+AUTHENTICATION_BACKENDS = ["apps.accounts.backends.UsernameOrEmailBackend"]
+REGISTRATION_TERMS_VERSION = "2026-11-05"
+PUBLIC_REQUEST_LIMITS = {"lead": 10, "login": 10, "signup": 5, "password_reset": 5}
+TRUST_PROXY_CLIENT_IP = False
+TRACKING_RETENTION_DAYS = int(os.getenv("TRACKING_RETENTION_DAYS", "180"))
 
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "accounts:dashboard"
@@ -148,6 +154,7 @@ TRACKING_EXCLUDED_PATH_PREFIXES = [
     "/favicon.ico",
     "/robots.txt",
     "/.well-known/",
+    "/health/",
 ]
 
 # Настройки темы оформления админки (Django Unfold)
@@ -190,6 +197,17 @@ UNFOLD = {
 
 REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    # Session auth only: DRF's default BasicAuthentication would allow password brute force
+    # against /api/ and bypass CSRF.
+    "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
+    "DEFAULT_THROTTLE_CLASSES": [
+        "rest_framework.throttling.AnonRateThrottle",
+        "rest_framework.throttling.UserRateThrottle",
+    ],
+    "DEFAULT_THROTTLE_RATES": {
+        "anon": os.getenv("API_THROTTLE_ANON", "120/min"),
+        "user": os.getenv("API_THROTTLE_USER", "600/min"),
+    },
     "DEFAULT_FILTER_BACKENDS": [
         "django_filters.rest_framework.DjangoFilterBackend",
         "rest_framework.filters.SearchFilter",

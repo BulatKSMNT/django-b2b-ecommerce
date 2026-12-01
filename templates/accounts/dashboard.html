@@ -6,58 +6,7 @@
 <div class="max-w-7xl mx-auto px-4 sm:px-6 py-8 flex flex-col md:flex-row gap-8 items-start">
 
     <!-- Боковое меню (Desktop Sidebar) -->
-    <aside class="hidden md:flex flex-col bg-surface-container-lowest border border-outline-variant/20 rounded-2xl p-4 w-72 shrink-0 sticky top-28 shadow-sm">
-        <div class="flex items-center space-x-3 px-2 py-4 mb-2 border-b border-outline-variant/10">
-            <div class="w-10 h-10 rounded-full bg-primary flex items-center justify-center text-on-primary font-bold text-lg uppercase">
-                {{ request.user.username|make_list|first }}
-            </div>
-            <div class="overflow-hidden">
-                <div class="text-sm font-bold text-on-surface truncate">{{ request.user.get_full_name|default:request.user.username }}</div>
-                <div class="text-xs text-on-surface-variant truncate">{{ request.profile.name|default:"Профиль не выбран" }}</div>
-            </div>
-        </div>
-
-        <nav class="space-y-1 py-2">
-            <a href="{% url 'accounts:dashboard' %}" class="flex items-center space-x-3 p-3 bg-primary-container/10 text-primary rounded-lg font-sans text-sm font-bold transition-all duration-200">
-                <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">dashboard</span>
-                <span>Дашборд</span>
-            </a>
-            <a href="{% url 'accounts:profile_list' %}" class="flex items-center space-x-3 p-3 text-on-surface-variant hover:bg-surface-container hover:text-on-surface rounded-lg font-sans text-sm font-medium transition-all duration-200">
-                <span class="material-symbols-outlined">group</span>
-                <span>Мои профили</span>
-            </a>
-            <a href="{% url 'shop:favorites' %}" class="flex items-center space-x-3 p-3 text-on-surface-variant hover:bg-surface-container hover:text-on-surface rounded-lg font-sans text-sm font-medium transition-all duration-200">
-                <span class="material-symbols-outlined">favorite</span>
-                <span>Избранное</span>
-            </a>
-            <a href="{% url 'tracking:history' %}" class="flex items-center space-x-3 p-3 text-on-surface-variant hover:bg-surface-container hover:text-on-surface rounded-lg font-sans text-sm font-medium transition-all duration-200">
-                <span class="material-symbols-outlined">history</span>
-                <span>История</span>
-            </a>
-            <a href="{% url 'password_change' %}" class="flex items-center space-x-3 p-3 text-on-surface-variant hover:bg-surface-container hover:text-on-surface rounded-lg font-sans text-sm font-medium transition-all duration-200">
-                <span class="material-symbols-outlined">security</span>
-                <span>Сменить пароль</span>
-            </a>
-            <!-- Заглушка для заказов -->
-            <div class="flex items-center justify-between p-3 text-on-surface-variant/50 rounded-lg font-sans text-sm font-medium cursor-not-allowed" title="В разработке">
-                <div class="flex items-center space-x-3">
-                    <span class="material-symbols-outlined">inventory_2</span>
-                    <span>Мои заказы</span>
-                </div>
-                <span class="text-[10px] uppercase tracking-widest font-bold bg-surface-container-high px-2 py-0.5 rounded">Скоро</span>
-            </div>
-        </nav>
-
-        <div class="mt-4 border-t border-outline-variant/10 pt-4">
-            <form method="post" action="{% url 'logout' %}">
-                {% csrf_token %}
-                <button type="submit" class="w-full flex items-center space-x-3 p-3 text-error/80 hover:text-error hover:bg-error-container/30 rounded-lg transition-colors">
-                    <span class="material-symbols-outlined">logout</span>
-                    <span class="font-sans text-sm font-bold">Выйти из аккаунта</span>
-                </button>
-            </form>
-        </div>
-    </aside>
+    {% include 'accounts/includes/sidebar.html' with active_section='dashboard' %}
 
     <!-- Основная область контента -->
     <div class="flex-1 w-full space-y-8 md:space-y-10">
@@ -141,7 +90,7 @@
             </a>
         </div>
 
-        <!-- Данные профиля & Заглушки -->
+        <!-- Данные профиля и заявки -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 md:gap-8">
 
             <!-- Карточка пользователя -->
@@ -174,19 +123,13 @@
                 </a>
             </div>
 
-            <!-- Заглушки из дизайна (Orders, Status, Invoices) -->
+            <!-- Заявки и информация профиля -->
             <div class="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-6">
-                <!-- Заглушка: Заказы -->
-                <div class="bg-surface-container-lowest border border-outline-variant/10 p-6 md:p-8 rounded-[2rem] flex flex-col justify-between min-h-[180px] md:min-h-[220px] shadow-sm">
-                    <div class="flex justify-between items-start">
-                        <h4 class="text-[10px] md:text-sm font-bold uppercase tracking-widest text-on-surface-variant">Всего заказов</h4>
-                        <span class="bg-surface-container-high px-2 py-1 rounded text-[10px] font-bold uppercase text-on-surface-variant">Скоро</span>
-                    </div>
-                    <div class="opacity-50">
-                        <div class="text-5xl md:text-6xl font-black text-primary mb-2">0</div>
-                        <p class="text-on-surface-variant text-xs md:text-sm">История заказов будет доступна позже.</p>
-                    </div>
-                </div>
+                <a href="{% url 'accounts:order_list' %}" class="bg-surface-container-lowest border border-outline-variant/20 hover:border-primary/40 p-6 md:p-8 rounded-[2rem] flex flex-col justify-between min-h-[180px] md:min-h-[220px] shadow-sm transition-colors gap-4">
+                    <div class="flex justify-between items-start gap-2"><h4 class="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Мои заявки</h4><span class="material-symbols-outlined text-primary" aria-hidden="true">inventory_2</span></div>
+                    <div><div class="text-5xl md:text-6xl font-black text-primary mb-2">{{ order_counts.all }}</div><p class="text-on-surface-variant text-xs leading-relaxed">В работе: {{ order_counts.open }} · Реализовано: {{ order_counts.completed }} · Не реализовано: {{ order_counts.canceled }}</p></div>
+                    <span class="text-primary font-bold text-sm inline-flex items-center gap-2">История заявок<span class="material-symbols-outlined text-lg" aria-hidden="true">arrow_forward</span></span>
+                </a>
 
                 <!-- Заглушка: Статус -->
                 <div class="bg-primary p-6 md:p-8 rounded-[2rem] text-on-primary flex flex-col justify-between min-h-[180px] md:min-h-[220px] relative overflow-hidden shadow-lg">

@@ -66,3 +66,33 @@ class CartServiceTests(TestCase):
         # 4. Проверяем корзину
         cart_data = get_cart_data(request)
         self.assertEqual(cart_data['total_quantity'], 2)
+
+
+class CartHardeningTests(TestCase):
+    def setUp(self):
+        self.category = Category.objects.create(name="Cat", is_active=True)
+        self.product = Product.objects.create(category=self.category, name="Prod", price=100.00, is_active=True)
+        User = get_user_model()
+        self.user = User.objects.create_user(username="buyer", password="pass12345")
+        self.client.force_login(self.user)
+
+    def test_quantity_above_limit_is_rejected(self):
+        from .forms import MAX_CART_QUANTITY
+        response = self.client.post(f"/cart/add/{self.product.id}/", {"quantity": MAX_CART_QUANTITY + 1}, follow=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "добавлен в корзину")
+
+    def test_deactivated_product_can_still_be_removed_from_cart(self):
+        self.client.post(f"/cart/add/{self.product.id}/", {"quantity": 1})
+        self.product.is_active = False
+        self.product.save(update_fields=["is_active"])
+        response = self.client.post(f"/cart/remove/{self.product.id}/")
+        self.assertEqual(response.status_code, 302)
+        from .models import CartItem
+        self.assertFalse(CartItem.objects.filter(product=self.product).exists())
+
+    def test_header_counter_updates_immediately_after_add(self):
+        self.client.get("/")
+        self.client.post(f"/cart/add/{self.product.id}/", {"quantity": 3})
+        response = self.client.get("/")
+        self.assertEqual(response.context["shop_cart_total_quantity"], 3)

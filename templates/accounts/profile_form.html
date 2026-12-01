@@ -6,36 +6,7 @@
 <div class="max-w-7xl mx-auto px-4 sm:px-6 py-8 pb-20 md:pb-12 flex items-start gap-8">
 
     <!-- Десктопное Боковое меню (Из дашборда) -->
-    <aside class="hidden md:flex flex-col bg-surface-container-lowest border border-outline-variant/20 rounded-2xl p-4 w-72 shrink-0 sticky top-28 shadow-sm">
-        <div class="flex items-center space-x-3 px-2 py-4 mb-2 border-b border-outline-variant/10">
-            <div class="w-10 h-10 rounded-full bg-primary flex items-center justify-center text-on-primary font-bold text-lg uppercase">
-                {{ request.user.username|make_list|first }}
-            </div>
-            <div class="overflow-hidden">
-                <div class="text-sm font-bold text-on-surface truncate">{{ request.user.get_full_name|default:request.user.username }}</div>
-                <div class="text-xs text-on-surface-variant truncate">{{ request.profile.name|default:"Профиль не выбран" }}</div>
-            </div>
-        </div>
-
-        <nav class="space-y-1 py-2">
-            <a href="{% url 'accounts:dashboard' %}" class="flex items-center space-x-3 p-3 text-on-surface-variant hover:bg-surface-container hover:text-on-surface rounded-lg font-sans text-sm font-medium transition-all duration-200">
-                <span class="material-symbols-outlined">dashboard</span>
-                <span>Дашборд</span>
-            </a>
-            <a href="{% url 'accounts:profile_list' %}" class="flex items-center space-x-3 p-3 bg-primary-container/10 text-primary rounded-lg font-sans text-sm font-bold transition-all duration-200">
-                <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">group</span>
-                <span>Мои профили</span>
-            </a>
-            <a href="{% url 'shop:favorites' %}" class="flex items-center space-x-3 p-3 text-on-surface-variant hover:bg-surface-container hover:text-on-surface rounded-lg font-sans text-sm font-medium transition-all duration-200">
-                <span class="material-symbols-outlined">favorite</span>
-                <span>Избранное</span>
-            </a>
-            <a href="{% url 'tracking:history' %}" class="flex items-center space-x-3 p-3 text-on-surface-variant hover:bg-surface-container hover:text-on-surface rounded-lg font-sans text-sm font-medium transition-all duration-200">
-                <span class="material-symbols-outlined">history</span>
-                <span>История</span>
-            </a>
-        </nav>
-    </aside>
+    {% include 'accounts/includes/sidebar.html' with active_section='profiles' %}
 
     <!-- Основная область контента -->
     <main class="flex-1 w-full space-y-6 md:space-y-8">

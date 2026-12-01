@@ -3,6 +3,7 @@ from django.db.models import Prefetch
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import filters, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
@@ -15,11 +16,10 @@ from apps.leads.api.serializers import (
     LeadListSerializer,
 )
 from apps.leads.models import Lead, LeadItem
-from apps.leads.services import create_contact_lead
+from apps.leads.submissions import SubmissionConflict, submit_lead
 from apps.leads.access import visible_leads
 from .management_views import IsEmployee, LeadManagementMixin
-from apps.tracking.models import UserEvent
-from apps.tracking.services import record_event
+from apps.tracking.services import resolve_visitor
 
 
 @extend_schema_view(
@@ -90,9 +90,10 @@ class LeadViewSet(LeadManagementMixin, viewsets.ReadOnlyModelViewSet):
         for field in ("status", "source", "assignee_id"):
             value = self.request.query_params.get(field)
             if value:
-                if field == "assignee_id" and not value.isdigit():
-                    from rest_framework.exceptions import ValidationError
-                    raise ValidationError({field: "Ожидается идентификатор сотрудника."})
+                if field == "assignee_id":
+                    if not value.isdigit() or int(value) > 2**63 - 1:
+                        raise ValidationError({field: "Ожидается идентификатор сотрудника."})
+                    value = int(value)
                 queryset = queryset.filter(**{field: value})
         return queryset
 
@@ -108,13 +109,17 @@ class LeadViewSet(LeadManagementMixin, viewsets.ReadOnlyModelViewSet):
     @extend_schema(
         summary="Create contact lead",
         request=LeadContactCreateSerializer,
-        responses={201: LeadCreateResponseSerializer},
+        parameters=[OpenApiParameter("Idempotency-Key", str, location=OpenApiParameter.HEADER,
+                                     description="Optional UUID; same key and payload replay the original lead.")],
+        responses={201: LeadCreateResponseSerializer, 200: LeadCreateResponseSerializer, 409: ScoringOperationErrorSerializer},
     )
     @action(
         detail=False,
         methods=["post"],
         url_path="contact",
         permission_classes=[AllowAny],
+        # PublicRateLimitMiddleware shares a DB-backed quota with HTML intake.
+        throttle_classes=[],
     )
     def contact(self, request):
         """
@@ -122,18 +127,23 @@ class LeadViewSet(LeadManagementMixin, viewsets.ReadOnlyModelViewSet):
 
         This reuses the existing LeadForm and create_contact_lead service.
         """
-        serializer = self.get_serializer(data=request.data)
+        data = request.data.copy()
+        token = request.headers.get("Idempotency-Key")
+        if token:
+            if data.get("submission_id") and str(data["submission_id"]).lower() != token.lower():
+                raise ValidationError({"submission_id": "Ключ в заголовке и форме должен совпадать."})
+            data["submission_id"] = token
+        serializer = self.get_serializer(data=data)
         serializer.is_valid(raise_exception=True)
 
         form = serializer.validated_data["_form"]
-        lead = create_contact_lead(request, form)
-
-        record_event(
-            request,
-            UserEvent.EventType.LEAD_CONTACT_CREATED,
-            lead=lead,
-            metadata={"source": "api"},
-        )
+        # /api/ is excluded from tracking middleware; pick up the visitor cookie explicitly so the
+        # lead keeps its behavioural history (and the same score basis as the HTML form).
+        resolve_visitor(request)
+        try:
+            lead, created = submit_lead(request, form, Lead.Source.CONTACT)
+        except SubmissionConflict as exc:
+            return Response({"code": "submission_conflict", "detail": str(exc)}, status=409)
 
         response_serializer = LeadCreateResponseSerializer(
             lead,
@@ -142,7 +152,7 @@ class LeadViewSet(LeadManagementMixin, viewsets.ReadOnlyModelViewSet):
 
         return Response(
             response_serializer.data,
-            status=status.HTTP_201_CREATED,
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
         )
 
     @extend_schema(

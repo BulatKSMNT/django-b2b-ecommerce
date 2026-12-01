@@ -4,6 +4,9 @@ from django.conf import settings
 from django.db import models
 from django.db.models import Q
 
+# Upper bound for free-text customer comments accepted from public forms and the API.
+LEAD_COMMENT_MAX_LENGTH = 4000
+
 
 class Lead(models.Model):
     class Source(models.TextChoices):
@@ -147,7 +150,7 @@ class LeadItem(models.Model):
     )
     line_total = models.DecimalField(
         "Сумма позиции",
-        max_digits=12,
+        max_digits=14,
         decimal_places=2,
         null=True,
         blank=True,
@@ -163,6 +166,13 @@ class LeadItem(models.Model):
 
     def __str__(self) -> str:
         return f"{self.product_name} x {self.quantity}"
+
+
+class LeadSubmission(models.Model):
+    key = models.CharField(max_length=64, unique=True)
+    request_hash = models.CharField(max_length=64)
+    lead = models.ForeignKey(Lead, null=True, on_delete=models.SET_NULL, related_name="submissions")
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
 
 
 class SLAPolicy(models.Model):

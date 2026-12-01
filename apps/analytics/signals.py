@@ -12,7 +12,10 @@ def rescore_lead_after_save(sender, instance, **kwargs):
         return
     fields = kwargs.get("update_fields")
     # Handling changes do not affect the current rule-based scoring formula.
-    scoring_fields = {"source", "profile", "profile_id", "visitor", "visitor_id", "email", "comment"}
+    scoring_fields = {
+        "source", "profile", "profile_id", "visitor", "visitor_id", "email", "comment",
+        "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content",
+    }
     if fields is None or scoring_fields.intersection(fields):
         schedule_score_lead(instance.pk)
 

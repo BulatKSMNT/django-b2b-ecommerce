@@ -18,6 +18,12 @@ RUN python -m pip install --upgrade pip \
 
 COPY . /app
 
+# Run as an unprivileged user; uid 1000 matches the typical host user for the bind mount.
+RUN groupadd --gid 1000 app && useradd --uid 1000 --gid app --create-home app \
+    && mkdir -p /app/media /app/staticfiles /app/.runtime \
+    && chown -R app:app /app
+USER app
+
 EXPOSE 8000
 
-CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
+CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3", "--timeout", "60"]

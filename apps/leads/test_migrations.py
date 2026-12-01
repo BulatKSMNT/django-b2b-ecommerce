@@ -46,7 +46,7 @@ class ExistingLeadMigrationTests(TransactionTestCase):
             Lead = apps.get_model("leads", "Lead")
             Cycle = apps.get_model("leads", "LeadHandlingCycle")
             Employee = apps.get_model("accounts", "EmployeeProfile")
-            self.assertEqual(Employee.objects.get(user_id=staff.pk).role, "supervisor")
+            self.assertEqual(Employee.objects.get(user_id=staff.pk).role, "manager")
             self.assertFalse(Employee.objects.filter(user_id=customer.pk).exists())
             self.assertEqual(list(Lead.objects.filter(pk__in=ids).order_by("pk").values_list("status", flat=True)), ["new", "in_progress", "completed", "canceled"])
             self.assertIsNone(Lead.objects.get(pk=ids[0]).assignee_id)

@@ -130,12 +130,13 @@
 
                 <div class="flex items-start gap-3 px-1 pt-2">
                     <div class="mt-1">
-                        <input type="checkbox" id="terms" required class="rounded text-primary focus:ring-primary w-4 h-4 bg-surface-container-high border-outline-variant cursor-pointer">
+                        <input type="checkbox" name="agree_to_terms" id="terms" required {% if form.agree_to_terms.value %}checked{% endif %} class="rounded text-primary focus:ring-primary w-4 h-4 bg-surface-container-high border-outline-variant cursor-pointer">
                     </div>
                     <label class="text-xs text-on-surface-variant leading-relaxed cursor-pointer" for="terms">
-                        Я согласен с <a class="text-primary font-semibold underline underline-offset-2" href="{% url 'pages:privacy_policy' %}">Политикой конфиденциальности</a> и <a class="text-primary font-semibold underline underline-offset-2" href="#">Публичной офертой</a> компании LIDER.
+                        Я согласен с <a class="text-primary font-semibold underline underline-offset-2" href="{% url 'pages:privacy_policy' %}">Политикой конфиденциальности</a> и <a class="text-primary font-semibold underline underline-offset-2" href="{% url 'pages:public_offer' %}">Публичной офертой</a> компании LIDER.
                     </label>
                 </div>
+                {% if form.agree_to_terms.errors %}<p class="text-error text-sm">{{ form.agree_to_terms.errors.0 }}</p>{% endif %}
 
                 <div class="pt-4 flex flex-col gap-4">
                     <button type="submit" class="w-full bg-primary hover:bg-primary-fixed-dim text-white font-bold py-4 rounded-xl shadow-lg shadow-primary/20 transition-all active:scale-95 flex justify-center items-center gap-2">

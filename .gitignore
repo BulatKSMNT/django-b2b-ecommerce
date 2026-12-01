@@ -165,7 +165,6 @@ dmypy.json
 # Visual Studio Code
 .history
 
-/docs
 /ops
 !/ops/
 /ops/*
@@ -173,7 +172,11 @@ dmypy.json
 /ops/cron/*
 !/ops/cron/lider-crm.example
 /.runtime/
-CRM_INTEGRATION.md
-DEMO_DATA.md
-ROUTES_AND_PERMISSIONS.md
-SCORING_INTEGRATION.md
+# Local command notes and route reference
+/readme/COMMANDS.txt
+/readme/COMMANDS_DOCKER.md
+/readme/ROUTES_AND_PERMISSIONS.md
+VKR_metodicheskie_rekomendacii*
+
+# Local thesis sources, datasets, experiments and final documents
+/diploma_materials/

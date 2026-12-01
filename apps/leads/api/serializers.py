@@ -3,7 +3,7 @@ from rest_framework import serializers
 
 from apps.analytics.api.serializers import LeadScoreSerializer, LeadScoringStatusSerializer
 from apps.leads.forms import LeadForm
-from apps.leads.models import Lead, LeadItem
+from apps.leads.models import LEAD_COMMENT_MAX_LENGTH, Lead, LeadItem
 from .sla_serializers import LeadSLASerializer, NextActionReminderSerializer
 
 
@@ -41,7 +41,7 @@ class LeadListSerializer(serializers.ModelSerializer):
 
     items_count = serializers.IntegerField(read_only=True)
     total_quantity = serializers.IntegerField(read_only=True)
-    total_amount = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
+    total_amount = serializers.DecimalField(max_digits=18, decimal_places=2, read_only=True)
 
     score_summary = serializers.SerializerMethodField()
     assignee_name = serializers.SerializerMethodField()
@@ -124,10 +124,11 @@ class LeadDetailSerializer(LeadListSerializer):
 
 
 class LeadContactCreateSerializer(serializers.Serializer):
+    submission_id = serializers.UUIDField(required=False, write_only=True)
     fullname = serializers.CharField(max_length=255)
     phone_number = serializers.CharField(max_length=50)
     email = serializers.EmailField()
-    comment = serializers.CharField(required=False, allow_blank=True)
+    comment = serializers.CharField(required=False, allow_blank=True, max_length=LEAD_COMMENT_MAX_LENGTH)
     agree_to_policy = serializers.BooleanField(write_only=True)
 
     def validate_agree_to_policy(self, value: bool) -> bool:

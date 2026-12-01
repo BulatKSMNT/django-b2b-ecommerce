@@ -8,7 +8,6 @@ from django.utils import timezone
 
 class Visitor(models.Model):
     uuid = models.UUIDField("UUID", default=uuid.uuid4, unique=True, editable=False)
-    session_key = models.CharField("Ключ сессии", max_length=64, blank=True, db_index=True)
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,

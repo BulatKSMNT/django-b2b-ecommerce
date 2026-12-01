@@ -75,7 +75,10 @@ class ScoringHTTPTests(HTTPServerMixin, LeadFixtures, TestCase):
     def test_legacy_traffic_generator_queues_http_without_network_in_transaction(self):
         call_command('load_catalog', stdout=StringIO())
         before = LeadScoringState.objects.count()
-        call_command('generate_traffic', stdout=StringIO())
+        # Tests run with DEBUG=False; the command refuses to run there without --force.
+        with self.assertRaises(CommandError):
+            call_command('generate_traffic', stdout=StringIO())
+        call_command('generate_traffic', force=True, stdout=StringIO())
         self.assertEqual(LeadScoringState.objects.count(), before + 15)
         self.assertEqual(LeadScoringState.objects.filter(status='pending').count(), before + 15)
         self.assertFalse(self.server.received)

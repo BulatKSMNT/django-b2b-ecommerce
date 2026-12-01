@@ -40,6 +40,14 @@ class SLARulesTests(LeadFixtures, TestCase):
         self.assertEqual(cycle.policy_snapshot["effective_resolution_minutes"], 120)
         self.assertEqual(cycle.policy_snapshot["response_basis"], "outbound_attempt")
 
+    def test_new_policy_version_inherits_priority_overrides_unless_cleared(self):
+        overrides = {"high": {"response_minutes": 10, "resolution_minutes": 60}}
+        self.policy(priority_overrides=overrides)
+        inherited = self.policy(warning_percent=50)
+        self.assertEqual(inherited.priority_overrides, overrides)
+        cleared = self.policy(priority_overrides={})
+        self.assertEqual(cleared.priority_overrides, {})
+
     def test_existing_score_selects_priority_but_later_score_does_not_move_deadlines(self):
         self.policy(priority_overrides={"high": {"response_minutes": 10, "resolution_minutes": 60}})
         lead = Lead.objects.create(fullname="Клиент", email="client@example.com", phone_number="+79991234567")

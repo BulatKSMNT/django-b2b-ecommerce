@@ -1,8 +1,11 @@
 from django.db import transaction
+from django import forms
 
 from apps.tracking.services import extract_utm_params
+from apps.tracking.privacy import sanitize_url
+from apps.shop.forms import MAX_CART_QUANTITY
 
-from .forms import LeadForm
+from .forms import LeadForm, ProductLeadForm
 from .models import Lead, LeadItem
 from .management_service import (
     add_comment, assign_lead, change_status, claim_lead, close_lead,
@@ -45,16 +48,17 @@ def save_lead_form_state(request, scope: str, form: LeadForm) -> None:
 
 
 def get_scoped_lead_form(request, scope: str) -> LeadForm:
+    form_class = ProductLeadForm if scope.startswith("product:") else LeadForm
     state = request.session.get(LEAD_FORM_STATE_SESSION_KEY)
 
     if state and state.get("scope") == scope:
-        form = LeadForm(data=state.get("data", {}))
+        form = form_class(data=state.get("data", {}))
         form.is_valid()
         request.session.pop(LEAD_FORM_STATE_SESSION_KEY, None)
         request.session.modified = True
         return form
 
-    return LeadForm(initial=get_initial_lead_form_data(request))
+    return form_class(initial=get_initial_lead_form_data(request))
 
 
 def _get_request_profile(request):
@@ -98,8 +102,8 @@ def create_base_lead(request, form: LeadForm, source: str) -> Lead:
         phone_number=str(form.cleaned_data["phone_number"]),
         email=form.cleaned_data["email"],
         comment=form.cleaned_data.get("comment", ""),
-        source_path=(request.POST.get("next") or request.get_full_path() or "")[:500],
-        referer=(request.META.get("HTTP_REFERER", "") or "")[:2000],
+        source_path=sanitize_url(request.POST.get("next") or request.get_full_path())[:500],
+        referer=sanitize_url(request.META.get("HTTP_REFERER", ""))[:2000],
         utm_source=utm.get("utm_source", "")[:255],
         utm_medium=utm.get("utm_medium", "")[:255],
         utm_campaign=utm.get("utm_campaign", "")[:255],
@@ -110,7 +114,7 @@ def create_base_lead(request, form: LeadForm, source: str) -> Lead:
 
 
 def add_product_to_lead(lead: Lead, product, quantity: int = 1) -> LeadItem:
-    quantity = max(1, int(quantity))
+    quantity = forms.IntegerField(min_value=1, max_value=MAX_CART_QUANTITY).clean(quantity)
     product_price = product.price if product.price is not None else None
     line_total = product_price * quantity if product_price is not None else None
 

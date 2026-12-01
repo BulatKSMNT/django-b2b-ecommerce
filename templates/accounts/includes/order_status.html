@@ -1,0 +1,4 @@
+<span class="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold max-w-full {% if order.status == 'completed' %}bg-secondary-container text-on-secondary-fixed-variant{% elif order.status == 'canceled' %}bg-surface-container-high text-on-surface-variant{% else %}bg-primary/10 text-primary{% endif %}">
+    <span class="material-symbols-outlined text-base shrink-0" aria-hidden="true">{% if order.status == 'completed' %}check_circle{% elif order.status == 'canceled' %}cancel{% else %}schedule{% endif %}</span>
+    {{ order.status_label }}
+</span>

@@ -55,6 +55,7 @@ def operation_schema(serializer):
     )
 
 
+# Legacy contract kept for backwards compatibility; /api/v1/crm/ is the primary CRM API.
 class LeadManagementMixin(ServiceErrorsMixin):
     def _operation(self, serializer_class, operation):
         try:
@@ -149,6 +150,7 @@ class LeadManagementMixin(ServiceErrorsMixin):
         return self._related("cycles", CycleSerializer)
 
 
+@extend_schema(deprecated=True)
 class NotificationViewSet(ServiceErrorsMixin, viewsets.ReadOnlyModelViewSet):
     permission_classes = [IsEmployee]
     serializer_class = NotificationSerializer
@@ -169,6 +171,7 @@ class NotificationViewSet(ServiceErrorsMixin, viewsets.ReadOnlyModelViewSet):
         return Response(self.get_serializer(notification).data)
 
 
+@extend_schema(deprecated=True)
 class SLAPolicyViewSet(ServiceErrorsMixin, mixins.CreateModelMixin, viewsets.ReadOnlyModelViewSet):
     permission_classes = [IsEmployee]
     serializer_class = SLAPolicySerializer
@@ -182,6 +185,7 @@ class SLAPolicyViewSet(ServiceErrorsMixin, mixins.CreateModelMixin, viewsets.Rea
         serializer.instance = create_sla_policy(actor=self.request.user, **serializer.validated_data)
 
 
+@extend_schema(deprecated=True)
 class EmployeeViewSet(ServiceErrorsMixin, viewsets.GenericViewSet, mixins.ListModelMixin, mixins.RetrieveModelMixin):
     permission_classes = [IsEmployee]
     serializer_class = EmployeeSerializer

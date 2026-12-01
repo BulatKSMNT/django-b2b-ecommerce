@@ -90,6 +90,9 @@
                 <a href="{% url 'accounts:dashboard' %}" class="w-full bg-primary-container text-on-primary-container py-4 rounded-xl font-bold flex justify-center items-center gap-2 active:scale-95 transition-transform">
                     <span class="material-symbols-outlined">person</span> Личный кабинет
                 </a>
+                <a href="{% url 'accounts:order_list' %}" class="w-full bg-primary/5 text-primary py-4 rounded-xl font-bold flex justify-center items-center gap-2 active:scale-95 transition-transform">
+                    <span class="material-symbols-outlined" aria-hidden="true">inventory_2</span> Мои заявки
+                </a>
                 <form method="post" action="{% url 'logout' %}">
                     {% csrf_token %}
                     <button type="submit" class="w-full bg-surface-container-high text-on-surface-variant py-4 rounded-xl font-bold flex justify-center items-center gap-2 hover:text-error transition-colors active:scale-95">

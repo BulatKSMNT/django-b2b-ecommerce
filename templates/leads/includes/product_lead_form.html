@@ -10,8 +10,11 @@
 
         <form action="{% url 'leads:create_product' product.id %}" method="post" class="space-y-4">
             {% csrf_token %}
+            {{ form.submission_id }}
+            {% if form.submission_id.errors %}<p class="text-error-container">Обновите страницу и повторите отправку.</p>{% endif %}
             <input type="hidden" name="next" value="{{ request.get_full_path }}">
-            <input type="hidden" name="quantity" value="1"> <!-- Кол-во по умолчанию для лида -->
+            <input type="hidden" name="quantity" value="{{ form.quantity.value|default:1 }}">
+            {% if form.quantity.errors %}<p class="text-error-container">{{ form.quantity.errors.0 }}</p>{% endif %}
 
             {% if form.non_field_errors %}
                 <div class="bg-error text-on-error p-3 rounded-lg text-sm mb-4">

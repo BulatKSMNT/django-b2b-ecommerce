@@ -61,7 +61,7 @@ def cart_detail(request):
 
 @require_POST
 def cart_add(request, product_id):
-    product = get_object_or_404(Product, pk=product_id, is_active=True)
+    product = get_object_or_404(Product, pk=product_id, is_active=True, category__is_active=True)
     form = AddToCartForm(request.POST)
 
     if not form.is_valid():
@@ -84,7 +84,8 @@ def cart_add(request, product_id):
 
 @require_POST
 def cart_update(request, product_id):
-    product = get_object_or_404(Product, pk=product_id, is_active=True)
+    # A line may belong to a product deactivated after it was added; it must stay editable.
+    product = get_object_or_404(Product, pk=product_id)
     form = UpdateCartItemForm(request.POST)
 
     if not form.is_valid():
@@ -116,7 +117,7 @@ def cart_update(request, product_id):
 
 @require_POST
 def cart_remove(request, product_id):
-    product = get_object_or_404(Product, pk=product_id, is_active=True)
+    product = get_object_or_404(Product, pk=product_id)
     remove_product_from_cart(request, product)
 
     record_event(
@@ -162,7 +163,7 @@ def favorites_list(request):
 
 @require_POST
 def favorite_toggle(request, product_id):
-    product = get_object_or_404(Product, pk=product_id, is_active=True)
+    product = get_object_or_404(Product, pk=product_id, is_active=True, category__is_active=True)
     is_now_favorite = toggle_favorite(request, product)
 
     record_event(

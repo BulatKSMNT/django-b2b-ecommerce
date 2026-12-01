@@ -1,5 +1,5 @@
 import json
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 
 from django.contrib import admin
 from django.db.models import Avg, Count, Q, Sum
@@ -27,9 +27,9 @@ def admin_analytics_dashboard(request):
     if days not in allowed_days:
         days = 7
 
-    # Определяем начало периода (сбрасываем до начала дня)
-    now = timezone.now()
-    since = (now - timedelta(days=days)).replace(hour=0, minute=0, second=0, microsecond=0)
+    # Начало периода — локальная полночь (TIME_ZONE), как и TruncDate ниже.
+    today = timezone.localdate()
+    since = timezone.make_aware(datetime.combine(today - timedelta(days=days), time.min))
 
     page_visits_qs = PageVisit.objects.filter(created_at__gte=since)
     events_qs = UserEvent.objects.filter(created_at__gte=since)
@@ -62,7 +62,7 @@ def admin_analytics_dashboard(request):
 
     # ==== НОВОЕ: ПОДГОТОВКА ДАННЫХ ДЛЯ ГРАФИКА CHART.JS ====
     # Генерируем список дат для оси X (от since до сегодня)
-    date_list = [(since + timedelta(days=i)).date() for i in range(days + 1)]
+    date_list = [today - timedelta(days=days - i) for i in range(days + 1)]
     date_labels = [d.strftime("%d.%m") for d in date_list]
 
     # Группируем лиды по дням

@@ -5,9 +5,11 @@ from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
 from apps.analytics.views import admin_analytics_dashboard
+from .health import readiness
 
 
 urlpatterns = [
+    path("health/", readiness, name="health"),
     path(
         "admin/analytics/dashboard/",
         admin.site.admin_view(admin_analytics_dashboard),

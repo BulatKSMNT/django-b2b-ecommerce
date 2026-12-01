@@ -1,5 +1,5 @@
 from django.core.cache import cache
-from .services import get_cart_total_quantity, get_favorites_count
+from .services import get_cart_total_quantity, get_favorites_count, shop_counters_cache_key
 
 
 def shop_counters(request):
@@ -13,7 +13,7 @@ def shop_counters(request):
     if not profile:
         return {"shop_cart_total_quantity": 0, "shop_favorites_count": 0}
 
-    cache_key = f"shop_counters_{profile.id}"
+    cache_key = shop_counters_cache_key(profile.id)
     data = cache.get(cache_key)
 
     if data is None:

@@ -1,0 +1,109 @@
+{% extends 'base.html' %}
+{% block title %}Мои заявки | LIDER{% endblock %}
+{% block content %}
+<div class="max-w-7xl mx-auto px-4 sm:px-6 py-8 pb-20 flex items-start gap-8">
+    {% include 'accounts/includes/sidebar.html' with active_section='orders' %}
+    <div class="flex-1 min-w-0 space-y-6 md:space-y-8">
+        {% include 'includes/breadcrumbs.html' %}
+
+        <section class="relative overflow-hidden rounded-[2rem] bg-primary-container p-6 sm:p-8 text-on-primary-container shadow-lg">
+            <span class="material-symbols-outlined absolute -right-5 -bottom-5 text-[160px] opacity-10 pointer-events-none" aria-hidden="true">inventory_2</span>
+            <div class="relative space-y-3">
+                <p class="text-xs font-bold uppercase tracking-widest opacity-80">Личный кабинет · История обращений</p>
+                <h1 class="text-3xl sm:text-4xl font-black tracking-tight">Мои заявки</h1>
+                <p class="text-sm leading-relaxed max-w-lg opacity-90">Открытые и завершённые заявки, их состав и текущий статус — всё в одном месте.</p>
+                <div class="pt-2 flex flex-wrap items-center gap-2 text-xs">
+                    <span class="inline-flex items-center gap-2 bg-white/15 rounded-lg px-3 py-2 font-semibold max-w-full"><span class="material-symbols-outlined text-base shrink-0" aria-hidden="true">{% if request.profile.profile_type == 'company' %}business{% else %}person{% endif %}</span><span class="truncate">{{ request.profile.name }}</span></span>
+                    <span class="bg-white/15 rounded-lg px-3 py-2 font-semibold">Всего заявок: {{ order_counts.all }}</span>
+                </div>
+            </div>
+        </section>
+
+        <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+            <p class="text-sm text-on-surface-variant">Показаны заявки активного профиля.</p>
+            <details class="relative z-20 w-full xl:w-72 group">
+                <summary class="list-none cursor-pointer bg-white rounded-xl border border-outline-variant/30 px-4 py-3 flex items-center justify-between gap-3 text-sm font-bold text-primary shadow-sm">
+                    <span class="flex items-center gap-2 min-w-0"><span class="material-symbols-outlined shrink-0" aria-hidden="true">swap_horiz</span> Сменить профиль</span>
+                    <span class="material-symbols-outlined group-open:rotate-180 transition-transform" aria-hidden="true">expand_more</span>
+                </summary>
+                <div class="absolute right-0 mt-2 w-full rounded-2xl bg-white border border-outline-variant/20 p-2 shadow-xl max-h-80 overflow-y-auto">
+                    {% for profile in profiles %}
+                    {% if profile.pk == request.profile.pk %}
+                    <div class="flex items-center gap-2 px-3 py-3 rounded-xl bg-primary/5 text-primary text-sm font-bold"><span class="material-symbols-outlined text-lg shrink-0" aria-hidden="true">check</span><span class="break-words min-w-0">{{ profile.name }}</span></div>
+                    {% else %}
+                    <form method="post" action="{% url 'accounts:profile_switch' profile.pk %}">
+                        {% csrf_token %}<input type="hidden" name="next" value="{% url 'accounts:order_list' %}">
+                        <button type="submit" class="w-full text-left px-3 py-3 rounded-xl hover:bg-surface-container-low text-sm font-medium break-words">{{ profile.name }}</button>
+                    </form>
+                    {% endif %}
+                    {% endfor %}
+                </div>
+            </details>
+        </div>
+
+        <section aria-label="Поиск и фильтры" class="bg-white border border-outline-variant/20 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
+            <nav class="flex flex-wrap gap-2" aria-label="Статусы заявок">
+                {% for tab in tabs %}
+                <a href="?status={{ tab.value }}{% if search_query %}&amp;q={{ search_query|urlencode }}{% endif %}" {% if status_filter == tab.value %}aria-current="page"{% endif %} class="inline-flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-colors {% if status_filter == tab.value %}bg-primary text-on-primary{% else %}bg-surface-container-low text-on-surface-variant hover:bg-surface-container{% endif %}">
+                    {{ tab.label }} <span class="rounded-md px-1.5 py-0.5 text-[10px] {% if status_filter == tab.value %}bg-white/15{% else %}bg-white{% endif %}">{{ tab.count }}</span>
+                </a>
+                {% endfor %}
+            </nav>
+            <form method="get" class="flex flex-col sm:flex-row gap-3">
+                <input type="hidden" name="status" value="{{ status_filter }}">
+                <div class="relative flex-1 min-w-0">
+                    <label for="order-search" class="sr-only">Номер заявки или название товара</label>
+                    <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline" aria-hidden="true">search</span>
+                    <input type="search" id="order-search" name="q" maxlength="120" value="{{ search_query }}" placeholder="Номер заявки или название товара" class="w-full pl-10 pr-3 py-3 rounded-xl bg-surface-container-low border-0 text-sm focus:ring-2 focus:ring-primary">
+                </div>
+                <button type="submit" class="bg-primary text-on-primary rounded-xl px-6 py-3 text-sm font-bold hover:bg-primary-container transition-colors">Найти</button>
+            </form>
+        </section>
+
+        {% if orders %}
+        <div class="flex items-center justify-between text-xs text-on-surface-variant px-1"><p>Найдено: {{ page_obj.paginator.count }}</p><p>Сначала новые</p></div>
+        <div class="space-y-4">
+            {% for order in orders %}
+            <article class="bg-white rounded-2xl border border-outline-variant/20 p-5 sm:p-6 shadow-sm hover:border-primary/40 transition-colors" data-order-id="{{ order.id }}">
+                <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-outline-variant/15">
+                    <div><h2 class="text-lg font-bold"><a href="{% url 'accounts:order_detail' order.id %}" class="hover:text-primary">Заявка №{{ order.id }}</a></h2><p class="text-xs text-on-surface-variant mt-1">{{ order.created_at|date:'d.m.Y, H:i' }} · {{ order.source_label }}</p></div>
+                    {% include 'accounts/includes/order_status.html' %}
+                </div>
+                <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pt-4">
+                    <div class="flex gap-3 min-w-0">
+                        <div class="w-11 h-11 shrink-0 rounded-xl bg-primary/5 text-primary flex items-center justify-center"><span class="material-symbols-outlined" aria-hidden="true">{% if order.item_count %}inventory_2{% else %}chat_bubble{% endif %}</span></div>
+                        <div class="min-w-0">
+                            <p class="font-semibold text-sm break-words">{% if order.item_count %}{{ order.preview|truncatechars:130 }}{% else %}Обращение без товарных позиций{% endif %}</p>
+                            {% if order.more_items %}<p class="text-xs text-on-surface-variant mt-1">Ещё позиций: {{ order.more_items }}</p>{% endif %}
+                            {% if order.item_count %}<p class="text-xs text-on-surface-variant mt-2">Позиций: {{ order.item_count }} · Количество: {{ order.quantity }}</p>{% endif %}
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap items-end justify-between lg:items-end lg:flex-col gap-3 shrink-0 max-w-full">
+                        <div class="text-left lg:text-right">
+                            {% if order.has_priced_items %}<p class="text-lg font-black text-primary">{{ order.known_amount|floatformat:'2g' }} ₽</p>{% elif order.item_count %}<p class="text-sm font-bold text-on-surface-variant">Сумма по запросу</p>{% endif %}
+                            {% if order.has_priced_items and order.has_unpriced_items %}<p class="text-xs text-on-surface-variant mt-1">Есть позиции без цены</p>{% endif %}
+                        </div>
+                        <a href="{% url 'accounts:order_detail' order.id %}" class="inline-flex items-center gap-1 text-primary text-sm font-bold whitespace-nowrap">Подробнее <span class="material-symbols-outlined text-lg" aria-hidden="true">arrow_forward</span><span class="sr-only">о заявке №{{ order.id }}</span></a>
+                    </div>
+                </div>
+            </article>
+            {% endfor %}
+        </div>
+        {% if page_obj.paginator.num_pages > 1 %}
+        <nav aria-label="Страницы заявок" class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white border border-outline-variant/20 p-4 text-sm">
+            {% if page_obj.has_previous %}<a href="?status={{ status_filter }}&amp;q={{ search_query|urlencode }}&amp;page={{ page_obj.previous_page_number }}" class="inline-flex items-center gap-1 text-primary font-bold py-2"><span class="material-symbols-outlined text-lg" aria-hidden="true">arrow_back</span>Назад</a>{% else %}<span class="text-outline py-2">Назад</span>{% endif %}
+            <span class="text-on-surface-variant">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+            {% if page_obj.has_next %}<a href="?status={{ status_filter }}&amp;q={{ search_query|urlencode }}&amp;page={{ page_obj.next_page_number }}" class="inline-flex items-center gap-1 text-primary font-bold py-2">Далее<span class="material-symbols-outlined text-lg" aria-hidden="true">arrow_forward</span></a>{% else %}<span class="text-outline py-2">Далее</span>{% endif %}
+        </nav>
+        {% endif %}
+        {% else %}
+        <section class="bg-white rounded-[2rem] border border-outline-variant/20 px-6 py-14 text-center">
+            <div class="w-20 h-20 mx-auto rounded-full bg-primary/5 text-primary flex items-center justify-center mb-5"><span class="material-symbols-outlined text-4xl" aria-hidden="true">{% if order_counts.all %}search_off{% else %}inventory_2{% endif %}</span></div>
+            <h2 class="text-2xl font-black mb-3">{% if order_counts.all %}Заявки не найдены{% else %}Здесь появятся ваши заявки{% endif %}</h2>
+            <p class="text-sm text-on-surface-variant max-w-md mx-auto leading-relaxed mb-6">{% if order_counts.all %}Измените поиск или выберите другой статус.{% else %}У этого профиля пока нет обращений. Выберите товары в каталоге или отправьте вопрос через форму обратной связи.{% endif %}</p>
+            {% if order_counts.all %}<a href="{% url 'accounts:order_list' %}" class="inline-flex bg-primary text-on-primary px-6 py-3 rounded-xl font-bold text-sm">Сбросить фильтры</a>{% else %}<a href="{% url 'catalog:category_list' %}" class="inline-flex items-center gap-2 bg-primary text-on-primary px-6 py-3 rounded-xl font-bold text-sm">Перейти в каталог<span class="material-symbols-outlined text-lg" aria-hidden="true">arrow_forward</span></a>{% endif %}
+        </section>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

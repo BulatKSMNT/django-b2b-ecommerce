@@ -20,6 +20,10 @@ __pycache__
 
 db.sqlite3
 db.sqlite3-journal
+*.backup
+*.dump
+.runtime
+media
 
 staticfiles
 
@@ -29,3 +33,4 @@ staticfiles
 *.log
 .DS_Store
 Thumbs.db
+diploma_materials/

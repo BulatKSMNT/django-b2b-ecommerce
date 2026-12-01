@@ -1,102 +1,105 @@
 import random
 from datetime import timedelta
-from django.conf import settings
-from django.core.management.base import BaseCommand
-from django.utils import timezone
-from django.db import transaction
 
-from apps.catalog.models import Product
-from apps.tracking.models import PageVisit, UserEvent, Visitor
-from apps.leads.models import Lead, LeadItem
-from apps.leads.management_service import initialize_lead
+from django.conf import settings
+from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
+from django.utils import timezone
+
 from apps.analytics.services import score_lead
+from apps.catalog.models import Product
+from apps.leads.management_service import initialize_lead
+from apps.leads.models import Lead, LeadItem
+from apps.tracking.models import PageVisit, UserEvent, Visitor
+
+DEMO_PHONE = "+79990001122"
+DEMO_EMAIL_DOMAIN = "demo.invalid"
 
 
 class Command(BaseCommand):
-    help = "Генерирует тестовый трафик и заявки для красивого дашборда"
+    help = "Генерирует демонстрационный трафик и заявки за последние 7 дней (только для разработки)"
+
+    def add_arguments(self, parser):
+        parser.add_argument(
+            "--force",
+            action="store_true",
+            help="Разрешить запуск при DEBUG=False (команда создаёт вымышленные заявки и события).",
+        )
 
     def handle(self, *args, **options):
+        if not settings.DEBUG and not options["force"]:
+            raise CommandError("Команда предназначена для разработки. При DEBUG=False добавьте --force.")
+
         products = list(Product.objects.filter(is_active=True))
         if not products:
-            self.stdout.write(self.style.ERROR("Сначала загрузите каталог товаров!"))
-            return
+            raise CommandError("Сначала загрузите каталог товаров!")
 
         self.stdout.write("Начинаем генерацию трафика за последние 7 дней...")
         now = timezone.now()
 
+        def random_moment():
+            return now - timedelta(days=random.randint(0, 7), hours=random.randint(0, 23), minutes=random.randint(0, 59))
+
         with transaction.atomic():
-            # 1. Создаем 20 случайных посетителей
             visitors = [Visitor.objects.create() for _ in range(20)]
 
-            # 2. Генерируем 300 случайных просмотров страниц
             paths = ["/", "/catalog/", "/about/", "/contacts/", "/delivery-payment/"]
-            for _ in range(300):
-                random_date = now - timedelta(days=random.randint(0, 7), hours=random.randint(0, 23),
-                                              minutes=random.randint(0, 59))
+            visits = [
                 PageVisit.objects.create(
                     visitor=random.choice(visitors),
                     path=random.choice(paths),
                     status_code=200,
-                    duration_ms=random.randint(100, 5000)
-                ).created_at = random_date
-                # (Хак: дата переопределится авто-полем, поэтому обновим через update)
-
-            # 3. Генерируем просмотры товаров и добавления в корзину
-            for _ in range(150):
-                visitor = random.choice(visitors)
-                product = random.choice(products)
-                event_type = random.choice([UserEvent.EventType.PRODUCT_VIEW, UserEvent.EventType.CART_ADD])
-
-                # Добавляем событие
-                UserEvent.objects.create(
-                    visitor=visitor,
-                    product=product,
-                    event_type=event_type,
-                    path=f"/catalog/item/{product.slug}/"
+                    duration_ms=random.randint(100, 5000),
                 )
+                for _ in range(300)
+            ]
 
-            # 4. Генерируем 15 случайных заявок (Лидов)
+            events = []
+            for _ in range(150):
+                product = random.choice(products)
+                events.append(UserEvent.objects.create(
+                    visitor=random.choice(visitors),
+                    product=product,
+                    event_type=random.choice([UserEvent.EventType.PRODUCT_VIEW, UserEvent.EventType.CART_ADD]),
+                    path=f"/catalog/item/{product.slug}/",
+                ))
+
+            # auto_now_add ignores explicit values on create, so dates are shifted afterwards —
+            # only for the rows created by this run.
+            for model, rows in ((PageVisit, visits), (UserEvent, events)):
+                for row in rows:
+                    model.objects.filter(pk=row.pk).update(created_at=random_moment())
+
             for i in range(15):
-                random_date = now - timedelta(days=random.randint(0, 7), hours=random.randint(0, 23))
-                visitor = random.choice(visitors)
-
                 lead = Lead.objects.create(
-                    visitor=visitor,
+                    visitor=random.choice(visitors),
                     source=random.choice([Lead.Source.CART, Lead.Source.PRODUCT, Lead.Source.CONTACT]),
                     status=Lead.Status.NEW,
                     fullname=f"Тестовый Клиент {i}",
-                    phone_number="+79990001122",
-                    email=f"client{i}@mail.ru",
+                    phone_number=DEMO_PHONE,
+                    email=f"client{i}@{DEMO_EMAIL_DOMAIN}",
                 )
-                # Меняем дату создания (обход auto_now_add)
-                Lead.objects.filter(pk=lead.pk).update(created_at=random_date)
+                Lead.objects.filter(pk=lead.pk).update(created_at=random_moment())
                 lead.refresh_from_db()
                 initialize_lead(lead)
 
-                # Добавляем товары в заявку
-                if lead.source in [Lead.Source.CART, Lead.Source.PRODUCT]:
+                if lead.source in (Lead.Source.CART, Lead.Source.PRODUCT):
                     for _ in range(random.randint(1, 4)):
-                        prod = random.choice(products)
+                        product = random.choice(products)
+                        quantity = random.randint(1, 10)
                         LeadItem.objects.create(
                             lead=lead,
-                            product=prod,
-                            product_name=prod.name,
-                            quantity=random.randint(1, 10),
-                            product_price=prod.price,
-                            line_total=(prod.price or 0) * 2
+                            product=product,
+                            product_name=product.name,
+                            quantity=quantity,
+                            product_price=product.price,
+                            line_total=(product.price or 0) * quantity,
                         )
 
                 # HTTP is handled by the persisted queue after this transaction commits.
-                if settings.SCORING_BACKEND == 'local':
+                if settings.SCORING_BACKEND == "local":
                     score_lead(lead)
 
-        # Хак для обновления дат у PageVisit и UserEvent (так как auto_now_add мешает при создании)
-        for model in [PageVisit, UserEvent]:
-            items = model.objects.all()
-            for item in items:
-                fake_date = now - timedelta(days=random.randint(0, 7), hours=random.randint(0, 23))
-                model.objects.filter(pk=item.pk).update(created_at=fake_date)
-
         self.stdout.write(self.style.SUCCESS("Трафик успешно сгенерирован! Обновите дашборд."))
-        if settings.SCORING_BACKEND == 'http':
+        if settings.SCORING_BACKEND == "http":
             self.stdout.write("Скоринг новых заявок ожидает score_leads --pending или cron.")

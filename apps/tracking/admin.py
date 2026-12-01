@@ -7,12 +7,11 @@ from apps.accounts.access import SupervisorDataAdminMixin
 
 @admin.register(Visitor)
 class VisitorAdmin(SupervisorDataAdminMixin, ModelAdmin):
-    list_display = ("id", "uuid", "user", "session_key", "first_seen_at", "last_seen_at")
-    search_fields = ("uuid", "session_key", "user__username", "user__email")
+    list_display = ("id", "uuid", "user", "first_seen_at", "last_seen_at")
+    search_fields = ("uuid", "user__username", "user__email")
     list_filter = ("first_seen_at", "last_seen_at")
     readonly_fields = (
         "uuid",
-        "session_key",
         "user",
         "first_ip_hash",
         "last_ip_hash",

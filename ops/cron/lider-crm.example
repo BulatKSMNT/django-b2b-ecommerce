@@ -1,5 +1,14 @@
 # Example for the project operator's user crontab (crontab -e).
-# Verify the checkout path and Docker access; append without replacing other jobs.
+# Replace /path/to/django-b2b-ecommerce with the real checkout path and verify Docker access;
+# append without replacing other jobs.
 # Install safely using: python scripts/install_cron.py (after a successful manual run).
-*/10 * * * * /bin/bash /home/bulat/code/diploma/django-b2b-ecommerce/scripts/run_scheduled_job.sh scoring
-* * * * * /bin/bash /home/bulat/code/diploma/django-b2b-ecommerce/scripts/run_scheduled_job.sh sla
+*/10 * * * * /bin/bash /path/to/django-b2b-ecommerce/scripts/run_scheduled_job.sh scoring
+15 * * * * /bin/bash /path/to/django-b2b-ecommerce/scripts/run_scheduled_job.sh scoring-retry
+* * * * * /bin/bash /path/to/django-b2b-ecommerce/scripts/run_scheduled_job.sh sla
+10 1 * * * /bin/bash /path/to/django-b2b-ecommerce/scripts/run_scheduled_job.sh metrics
+30 1 * * * /bin/bash /path/to/django-b2b-ecommerce/scripts/run_scheduled_job.sh maintenance
+0 2 * * * /bin/bash /path/to/django-b2b-ecommerce/scripts/run_scheduled_job.sh backup
+0 3 * * 0 /bin/bash /path/to/django-b2b-ecommerce/scripts/run_scheduled_job.sh backup-verify
+*/5 * * * * /bin/bash /path/to/django-b2b-ecommerce/scripts/run_scheduled_job.sh monitor
+# Times use the host cron timezone. Metrics use Django TIME_ZONE=Europe/Moscow.
+# Logs and job status: .runtime/*.log and .runtime/jobs/; backups: .runtime/backups/.

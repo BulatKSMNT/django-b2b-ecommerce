@@ -16,7 +16,10 @@ end = f'# END LIDER SCORING {project}'
 command = '/bin/bash ' + shlex.quote(str(runner))
 if any(c in str(project) for c in ('\n', '\r', '%')):
     sys.exit('Project path cannot contain newlines or cron percent escapes.')
-block = f'{start}\n*/1 * * * * {command} scoring\n* * * * * {command} sla\n{end}\n'
+block = (f'{start}\n*/10 * * * * {command} scoring\n15 * * * * {command} scoring-retry\n'
+         f'* * * * * {command} sla\n10 1 * * * {command} metrics\n'
+         f'30 1 * * * {command} maintenance\n0 2 * * * {command} backup\n'
+         f'0 3 * * 0 {command} backup-verify\n*/5 * * * * {command} monitor\n{end}\n')
 env = {**os.environ, 'LC_ALL': 'C'}
 current = subprocess.run(['/usr/bin/crontab', '-l'], capture_output=True, text=True, env=env)
 if current.returncode and 'no crontab for' not in current.stderr.lower():
@@ -40,4 +43,4 @@ else:
     verified = subprocess.run(['/usr/bin/crontab', '-l'], capture_output=True, text=True, check=True, env=env)
     if block not in verified.stdout:
         sys.exit('Managed block was not found after installation.')
-    print('Installed: scoring every 10 minutes; SLA every minute. Other jobs preserved.')
+    print('Installed scoring, SLA, daily metrics/maintenance/backup, weekly restore verification and monitoring. Other jobs preserved.')

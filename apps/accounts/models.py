@@ -4,6 +4,8 @@ from django.db import models
 
 class User(AbstractUser):
     email = models.EmailField("Email", unique=True)
+    terms_accepted_at = models.DateTimeField(null=True, blank=True, editable=False)
+    terms_version = models.CharField(max_length=40, blank=True, editable=False)
 
     class Meta:
         verbose_name = "Пользователь"
@@ -61,3 +63,10 @@ class EmployeeProfile(models.Model):
 
     def __str__(self):
         return f"{self.user} ({self.get_role_display()})"
+
+
+class PublicRequestBucket(models.Model):
+    """Shared database rate limits, including multiple Gunicorn workers."""
+    key = models.CharField(max_length=64, unique=True)
+    attempts = models.PositiveIntegerField(default=0)
+    expires_at = models.DateTimeField(db_index=True)

@@ -5,12 +5,16 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.db import IntegrityError, transaction
+from django.db.models import Count
+from django.views.decorators.cache import never_cache
 
 from apps.tracking.models import UserEvent
 from apps.tracking.services import record_event
 
 from .forms import ProfileForm, UserRegistrationForm
 from .models import Profile
+from .order_history import order_counts, profile_leads
 from .services import get_available_profiles, make_profile_default, set_active_profile
 
 
@@ -32,7 +36,12 @@ def signup(request):
     form = UserRegistrationForm(request.POST or None)
 
     if request.method == "POST" and form.is_valid():
-        user = form.save()
+        try:
+            with transaction.atomic():
+                user = form.save()
+        except IntegrityError:
+            form.add_error(None, "Логин или email уже занят. Проверьте данные.")
+            return render(request, "accounts/signup.html", {"form": form})
         login(request, user)
 
         record_event(
@@ -47,10 +56,12 @@ def signup(request):
     return render(request, "accounts/signup.html", {"form": form})
 
 
+@never_cache
 @login_required
 def dashboard(request):
     context = {
         "profile_count": request.user.profiles.filter(is_active=True).count(),
+        "order_counts": order_counts(profile_leads(request)),
         "breadcrumbs":[
             {"title": "Главная", "url": reverse("pages:home")},
             {"title": "Личный кабинет", "url": None},
@@ -59,14 +70,16 @@ def dashboard(request):
     return render(request, "accounts/dashboard.html", context)
 
 
+@never_cache
 @login_required
 def profile_list(request):
-    profiles = get_available_profiles(request.user)
+    profiles = get_available_profiles(request.user).annotate(order_count=Count("leads"))
     return render(
         request,
         "accounts/profile_list.html",
         {
             "profiles": profiles,
+            "order_counts": order_counts(profile_leads(request)),
             "breadcrumbs":[
                 {"title": "Главная", "url": reverse("pages:home")},
                 {"title": "Личный кабинет", "url": reverse("accounts:dashboard")},

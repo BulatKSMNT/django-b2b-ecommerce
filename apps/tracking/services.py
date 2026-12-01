@@ -1,4 +1,5 @@
 import hashlib
+import re
 import uuid
 from time import perf_counter
 
@@ -8,6 +9,7 @@ from django.db.models import F, Prefetch
 from django.utils import timezone
 from apps.leads.models import Lead
 from .models import PageVisit, ProductView, UserEvent, Visitor
+from .privacy import is_private_path, sanitize_metadata, sanitize_query_string, sanitize_url
 
 TRACKING_UTM_SESSION_KEY = "tracking_utm_params"
 
@@ -28,10 +30,32 @@ def get_excluded_path_prefixes() -> list[str]:
     )
 
 
+BOT_USER_AGENT_RE = re.compile(
+    r"bot|crawl|spider|slurp|curl|wget|python-requests|httpx|go-http-client|headless|scrapy|monitor|uptime",
+    re.IGNORECASE,
+)
+
+
+def is_bot_request(request) -> bool:
+    """Crawlers and scanners get no visitor, no cookie and no page visit rows."""
+    user_agent = request.META.get("HTTP_USER_AGENT", "")
+    return bool(user_agent) and bool(BOT_USER_AGENT_RE.search(user_agent))
+
+
+def resolve_visitor(request):
+    """Attach an existing visitor from the cookie without creating one (used by API endpoints)."""
+    if getattr(request, "visitor", None) is not None:
+        return request.visitor
+    visitor_uuid = parse_visitor_uuid(request.COOKIES.get(get_tracking_cookie_name()))
+    visitor = Visitor.objects.filter(uuid=visitor_uuid).first() if visitor_uuid else None
+    request.visitor = visitor
+    return visitor
+
+
 def get_client_ip(request) -> str:
-    forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
-    if forwarded_for:
-        return forwarded_for.split(",")[0].strip()
+    # Production proxy overwrites this header; its upstream has no public port.
+    if getattr(settings, "TRUST_PROXY_CLIENT_IP", False):
+        return request.META.get("HTTP_X_REAL_IP") or request.META.get("REMOTE_ADDR", "")
     return request.META.get("REMOTE_ADDR", "")
 
 
@@ -46,12 +70,6 @@ def get_ip_hash(request) -> str:
 
 def get_user_agent(request) -> str:
     return request.META.get("HTTP_USER_AGENT", "")[:1000]
-
-
-def ensure_session_key(request) -> str:
-    if not request.session.session_key:
-        request.session.save()
-    return request.session.session_key or ""
 
 
 def parse_visitor_uuid(value: str | None):
@@ -100,7 +118,6 @@ def ensure_visitor(request) -> Visitor:
     if visitor_uuid:
         visitor = Visitor.objects.filter(uuid=visitor_uuid).first()
 
-    session_key = ensure_session_key(request)
     ip_hash = get_ip_hash(request)
     user_agent = get_user_agent(request)
     user = request.user if request.user.is_authenticated else None
@@ -110,7 +127,6 @@ def ensure_visitor(request) -> Visitor:
 
     if visitor is None:
         visitor = Visitor.objects.create(
-            session_key=session_key,
             user=user,
             first_ip_hash=ip_hash,
             last_ip_hash=ip_hash,
@@ -121,10 +137,6 @@ def ensure_visitor(request) -> Visitor:
         needs_cookie_set = True
     else:
         update_fields = []
-
-        if session_key and visitor.session_key != session_key:
-            visitor.session_key = session_key
-            update_fields.append("session_key")
 
         if user and visitor.user_id != user.id:
             visitor.user = user
@@ -154,6 +166,8 @@ def ensure_visitor(request) -> Visitor:
 
 
 def should_track_page_visit(request, response=None, *, explicit_status_code: int | None = None) -> bool:
+    if is_private_path(request.path):
+        return False
     if request.method not in ("GET", "HEAD"):
         return False
 
@@ -168,12 +182,20 @@ def should_track_page_visit(request, response=None, *, explicit_status_code: int
 
     status_code = explicit_status_code if explicit_status_code is not None else getattr(response, "status_code", None)
 
+    # Client errors (404 from scanners, 403, 405) are noise, not visits; server errors are kept.
+    if status_code and 400 <= status_code < 500:
+        return False
+
     if response is not None:
         content_type = response.get("Content-Type", "")
         if status_code and status_code < 400 and "text/html" not in content_type and "application/xhtml+xml" not in content_type:
             return False
 
     return True
+
+
+def _sanitized_full_path(request) -> str:
+    return sanitize_url(request.get_full_path())
 
 
 def get_route_name(request) -> str:
@@ -199,11 +221,11 @@ def record_page_visit(request, response=None, duration_ms: int | None = None, *,
         user=user,
         profile=profile,
         method=request.method,
-        path=(request.path or "")[:500],
-        full_path=(request.get_full_path() or "")[:1000],
+        path=sanitize_url(request.path)[:500],
+        full_path=_sanitized_full_path(request)[:1000],
         route_name=get_route_name(request)[:255],
-        query_string=(request.META.get("QUERY_STRING", "") or "")[:2000],
-        referer=(request.META.get("HTTP_REFERER", "") or "")[:2000],
+        query_string=sanitize_query_string(request.META.get("QUERY_STRING", "") or "")[:2000],
+        referer=sanitize_url(request.META.get("HTTP_REFERER", ""))[:2000],
         user_agent=get_user_agent(request),
         ip_hash=get_ip_hash(request),
         status_code=status_code,
@@ -217,6 +239,8 @@ def record_page_visit(request, response=None, duration_ms: int | None = None, *,
 
 
 def record_event(request, event_type: str, *, product=None, lead=None, metadata: dict | None = None):
+    if is_private_path(request.path):
+        return None
     visitor = getattr(request, "visitor", None)
     user = request.user if request.user.is_authenticated else None
     profile = getattr(request, "profile", None) if request.user.is_authenticated else None
@@ -228,8 +252,8 @@ def record_event(request, event_type: str, *, product=None, lead=None, metadata:
         product=product,
         lead=lead,
         event_type=event_type,
-        path=(request.path or "")[:500],
-        metadata=metadata or {},
+        path=sanitize_url(request.path)[:500],
+        metadata=sanitize_metadata(metadata or {}),
     )
 
 
@@ -238,7 +262,7 @@ def record_product_view(request, product):
     visitor = getattr(request, "visitor", None)
     user = request.user if request.user.is_authenticated else None
     profile = getattr(request, "profile", None) if request.user.is_authenticated else None
-    path = (request.get_full_path() or "")[:500]
+    path = sanitize_url(request.get_full_path())[:500]
 
     if profile:
         product_view, created = ProductView.objects.get_or_create(

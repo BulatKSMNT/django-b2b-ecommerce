@@ -9,7 +9,8 @@ def migrate_staff(apps, schema_editor):
         Employee.objects.using(alias).get_or_create(
             user_id=user.pk,
             defaults={
-                "role": "administrator" if user.is_superuser else "supervisor",
+                # Non-superuser staff get the least-privileged employee role; promote explicitly.
+                "role": "administrator" if user.is_superuser else "manager",
                 "is_active": user.is_active,
                 "is_available": user.is_active,
             },
